@@ -1,0 +1,78 @@
+{
+  "type": "log_tape",
+  "title": "Map 用 72 字节位域与六条指针外提对象布局",
+  "subtitle": "Node.js v26.15.1 默认 64 位（72 B）与指针压缩（40 B）Map 内存剖面",
+  "badge": "内存剖面",
+  "width": 1160,
+  "panels": [
+    {
+      "label": "(a) Node.js v26.15.1 默认非压缩 64 位（kTaggedSize=8 B，Map::kSize=72 B）",
+      "replicas": [
+        {
+          "label": "Header+Bits",
+          "role": "0..24 B",
+          "icon": "server",
+          "tone": "blue",
+          "commit_idx": 4,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "map(8B)", "state": "committed"},
+            {"idx": 2, "term": 8, "cmd": "4x u8(4B)", "state": "committed"},
+            {"idx": 3, "term": 12, "cmd": "type+bf1/2", "state": "committed"},
+            {"idx": 4, "term": 16, "cmd": "bf3+pad(8B)", "state": "committed"}
+          ]
+        },
+        {
+          "label": "6 Tagged",
+          "role": "24..72 B",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 6,
+          "entries": [
+            {"idx": 1, "term": 24, "cmd": "prototype", "state": "committed"},
+            {"idx": 2, "term": 32, "cmd": "ctor/back", "state": "committed"},
+            {"idx": 3, "term": 40, "cmd": "descriptors", "state": "committed"},
+            {"idx": 4, "term": 48, "cmd": "dep_code", "state": "committed"},
+            {"idx": 5, "term": 56, "cmd": "validity", "state": "committed"},
+            {"idx": 6, "term": 64, "cmd": "transitions", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "0..24 B 放标量位域与 4 B 对齐填充（optional_padding）；24..72 B 放 6 条 8 B Tagged 指针"
+    },
+    {
+      "label": "(b) 开启指针压缩构建（kTaggedSize=4 B，Map::kSize=40 B，省 44.4%）",
+      "replicas": [
+        {
+          "label": "Header+Bits",
+          "role": "0..16 B",
+          "icon": "server",
+          "tone": "blue",
+          "commit_idx": 4,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "map(4B)", "state": "committed"},
+            {"idx": 2, "term": 4, "cmd": "4x u8(4B)", "state": "committed"},
+            {"idx": 3, "term": 8, "cmd": "type+bf1/2", "state": "committed"},
+            {"idx": 4, "term": 12, "cmd": "bf3(4B)", "state": "committed"}
+          ]
+        },
+        {
+          "label": "6 Tagged",
+          "role": "16..40 B",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 6,
+          "entries": [
+            {"idx": 1, "term": 16, "cmd": "prototype", "state": "committed"},
+            {"idx": 2, "term": 20, "cmd": "ctor/back", "state": "committed"},
+            {"idx": 3, "term": 24, "cmd": "descriptors", "state": "committed"},
+            {"idx": 4, "term": 28, "cmd": "dep_code", "state": "committed"},
+            {"idx": 5, "term": 32, "cmd": "validity", "state": "committed"},
+            {"idx": 6, "term": 36, "cmd": "transitions", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "optional_padding 消失（void），6 条压缩句柄仅占 24 B，总长由 72 B 降至 40 B"
+    }
+  ],
+  "note": "来源：deps/v8/src/objects/map.tq、common.gypi 与 calc/02.py。"
+}

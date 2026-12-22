@@ -1,0 +1,73 @@
+{
+  "type": "log_tape",
+  "title": "传统三槽哈希表与可选 Swiss 字典的内存布局对照",
+  "subtitle": "Node.js v26.15.1 默认 NameDictionary（50% 冗余）vs 编译期可选 SwissNameDictionary（7/8 负载）",
+  "badge": "字典剖面",
+  "width": 1160,
+  "panels": [
+    {
+      "label": "(a) 默认启用：NameDictionary（FixedArray 子类，8 槽头 64 B + cap × 3 槽 24 B）",
+      "replicas": [
+        {
+          "label": "Header",
+          "role": "8x8=64 B",
+          "icon": "server",
+          "tone": "amber",
+          "commit_idx": 4,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "map+len", "state": "committed"},
+            {"idx": 2, "term": 16, "cmd": "nof+del+cap", "state": "committed"},
+            {"idx": 3, "term": 40, "cmd": "next_enum", "state": "committed"},
+            {"idx": 4, "term": 48, "cmd": "hash+flags", "state": "committed"}
+          ]
+        },
+        {
+          "label": "Buckets",
+          "role": "cap=32 (768 B)",
+          "icon": "server",
+          "tone": "red",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 64, "cmd": "key[0] (8B)", "state": "committed"},
+            {"idx": 2, "term": 72, "cmd": "val[0] (8B)", "state": "committed"},
+            {"idx": 3, "term": 80, "cmd": "det[0] (8B)", "state": "committed"},
+            {"idx": 4, "term": 88, "cmd": "the_hole", "state": "conflict"}
+          ]
+        }
+      ],
+      "callout": "每桶固定占 3 Tagged 槽（24 B），ComputeCapacity 预留 50% 空槽并向上取 2 的幂（14 槽扩至 32 桶 = 832 B）"
+    },
+    {
+      "label": "(b) 编译期可选（BUILD.gn 默认 false）：SwissNameDictionary（SSE2 16 字节分组探测）",
+      "replicas": [
+        {
+          "label": "Header+Data",
+          "role": "cap=16 (280 B)",
+          "icon": "crown",
+          "tone": "blue",
+          "commit_idx": 4,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "map+hash", "state": "committed"},
+            {"idx": 2, "term": 12, "cmd": "cap+meta*", "state": "committed"},
+            {"idx": 3, "term": 24, "cmd": "key[i] (8B)", "state": "committed"},
+            {"idx": 4, "term": 32, "cmd": "val[i] (8B)", "state": "committed"}
+          ]
+        },
+        {
+          "label": "Ctrl+Det+Meta",
+          "role": "48 B + 32 B",
+          "icon": "server",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 280, "cmd": "ctrl[16+16]", "state": "committed"},
+            {"idx": 2, "term": 312, "cmd": "det_u8[16]", "state": "committed"},
+            {"idx": 3, "term": 0, "cmd": "ByteArray*", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "Details 压为 1 B、枚举顺序迁入独立 Meta ByteArray（32 B），7/8 负载下 16 桶总计 360 B（含对象头 384 B）"
+    }
+  ],
+  "note": "来源：deps/v8/src/objects/dictionary.h、swiss-name-dictionary.h、BUILD.gn 与 calc/02.py。"
+}

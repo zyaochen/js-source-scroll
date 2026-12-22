@@ -1,0 +1,49 @@
+{
+  "type": "matrix_diff",
+  "title": "三种属性存储模式在寻址跳数与堆占用上拉开七倍差距",
+  "subtitle": "以 12 属性对象在 Node.js v26.15.1 默认 64 位（kTaggedSize=8 B）下的实算口径对照",
+  "badge": "三态对照",
+  "width": 1160,
+  "name_col_width": 188,
+  "name_col_title": "存储模式",
+  "columns": ["槽位位置与寻址", "12 属性单对象字节", "内联缓存（IC）", "典型触发方式"],
+  "rows": [
+    {
+      "name": "In-Object 快属性",
+      "subtitle": "对象内联直访",
+      "badge": "最快 1.00x",
+      "tone": "green",
+      "cells": [
+        "紧随 24 B 对象头，0 次额外解引用，偏移固定",
+        "120 B（头 24 B + 12×8 B）",
+        "单态 IC 编译为 1 条偏移加载指令",
+        "构造函数 / class 统一初始化（≤252 槽）"
+      ]
+    },
+    {
+      "name": "Out-of-Object 快属性",
+      "subtitle": "PropertyArray 溢出",
+      "badge": "次快 1.20x",
+      "tone": "blue",
+      "cells": [
+        "经 properties_or_hash 1 跳进数组，步长 +3 扩容",
+        "144 B（对象 56 B + 数组 88 B，cap=9）",
+        "仍支持固定整数偏移 IC，多 1 次指针读取",
+        "{} 字面量超 4 槽或动态追加命名属性（≤1020）"
+      ]
+    },
+    {
+      "name": "Slow 字典属性",
+      "subtitle": "NameDictionary",
+      "badge": "退化 7.13x",
+      "tone": "red",
+      "cells": [
+        "对象内槽清零，经三槽哈希表二次探测查键",
+        "856 B（对象 24 B + 32 桶字典 832 B）",
+        "固定偏移失效，单态 IC 退化为字典查表",
+        "delete 删属性、Object.create(null)、第 20 个动态键"
+      ]
+    }
+  ],
+  "note": "来源：deps/v8/src/objects/field-index-inl.h、js-objects.cc 与 calc/02.py。"
+}

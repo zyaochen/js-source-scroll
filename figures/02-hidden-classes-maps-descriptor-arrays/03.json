@@ -1,0 +1,41 @@
+{
+  "type": "quorum_ring",
+  "mode": "quorum",
+  "title": "线性过渡链共用一份描述符数组，分叉才触发拷贝",
+  "subtitle": "Map::ShareDescriptor 沿单链追加条目并转移 owns_descriptors，分叉处走 CopyUpTo",
+  "badge": "共享拓扑",
+  "width": 1120,
+  "body_height": 500,
+  "nodes": [
+    {"id": "m0", "label": "M0 {}", "tag": "own=0", "angle": -150, "tone": "slate", "icon": "server"},
+    {"id": "m1", "label": "M1 {x}", "tag": "own=1", "angle": -90, "tone": "blue", "icon": "server"},
+    {"id": "m2", "label": "M2 {x,y}", "tag": "own=2 持有", "angle": -30, "tone": "blue", "icon": "crown"},
+    {"id": "da1", "label": "DA_main", "tag": "[x, y] 共享", "angle": 30, "tone": "green", "icon": "server"},
+    {"id": "m2b", "label": "M2' {x,z}", "tag": "分叉 own=2", "angle": 90, "tone": "amber", "icon": "server"},
+    {"id": "da2", "label": "DA_fork", "tag": "[x, z] 新拷贝", "angle": 150, "tone": "amber", "icon": "server"}
+  ],
+  "groups": [
+    {"label": "主链共享同一 DescriptorArray", "members": ["m1", "m2", "da1"], "tone": "blue"},
+    {"label": "分叉链独占新 DescriptorArray", "members": ["m2b", "da2"], "tone": "amber"}
+  ],
+  "edges": [
+    {"from": "m0", "to": "m1", "label": "+x (weak)", "tone": "blue", "curve": 12},
+    {"from": "m1", "to": "m2", "label": "+y (Share)", "tone": "blue", "curve": 14},
+    {"from": "m1", "to": "m2b", "label": "+z (CopyUpTo)", "tone": "amber", "dashed": true, "curve": -16},
+    {"from": "m2", "to": "da1", "label": "owns=1", "tone": "green", "curve": 10},
+    {"from": "m2b", "to": "da2", "label": "owns=1", "tone": "amber", "curve": -10}
+  ],
+  "side_notes": [
+    {
+      "title": "截断视角",
+      "text": "M1 与 M2 指向同一个 DA_main，M1 靠 bit_field3.number_of_own_descriptors=1 只看前缀 [x]，M2 持有所有权并看到 [x, y]。",
+      "tone": "blue"
+    },
+    {
+      "title": "弱边回收",
+      "text": "过渡树父→子指针均为 Weak 引用，无活对象可达的分支会在 GC 中自动修剪，不靠强引用钉死整棵树。",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：deps/v8/src/objects/map.cc (ShareDescriptor / CopyAddDescriptor) 与 transitions.h。"
+}

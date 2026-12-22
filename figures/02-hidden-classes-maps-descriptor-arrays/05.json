@@ -1,0 +1,30 @@
+{
+  "type": "spacetime",
+  "title": "七次宽裕构造后遍历过渡树回收未用对象内槽位",
+  "subtitle": "Slack Tracking（P=6 字段构造函数，kTaggedSize=8 B）：从 136 B 宽裕分配到 72 B 紧致收缩",
+  "badge": "生命周期",
+  "width": 1140,
+  "lane_height": 94,
+  "nodes": [
+    {"id": "ctor", "label": "new Foo()", "role": "调用点", "tone": "blue", "icon": "crown"},
+    {"id": "imap", "label": "Initial Map", "role": "counter: 7->0", "tone": "amber", "icon": "clock"},
+    {"id": "tree", "label": "Transition Tree", "role": "M0->...->M6", "tone": "green", "icon": "server"},
+    {"id": "heap", "label": "V8 Heap / GC", "role": "Filler 尾部回收", "tone": "slate", "icon": "server"}
+  ],
+  "events": [
+    {"node": "imap", "t": 1.6, "kind": "dot", "label": "预留 6+8=14 槽 (136B)", "tone": "amber"},
+    {"node": "imap", "t": 4.3, "kind": "commit", "label": "第 1..7 次构造计数 7->1", "pos": "above", "tone": "blue"},
+    {"node": "tree", "t": 6.6, "kind": "dot", "label": "ComputeMinObjectSlack=8", "tone": "green"},
+    {"node": "heap", "t": 8.6, "kind": "commit", "label": "新实例 72 B (省 47.1%)", "tone": "green"}
+  ],
+  "messages": [
+    {"from": "ctor", "to": "imap", "t1": 0.8, "t2": 1.8, "label": "StartInobjectSlackTracking", "mono": true, "tone": "blue"},
+    {"from": "imap", "to": "heap", "t1": 2.2, "t2": 3.2, "label": "尾 8 槽填 one_pointer_filler_map", "tone": "amber"},
+    {"from": "imap", "to": "tree", "t1": 5.6, "t2": 6.5, "label": "CompleteInobjectSlackTracking", "mono": true, "tone": "green"},
+    {"from": "tree", "to": "heap", "t1": 7.0, "t2": 8.2, "label": "set_instance_size(72B)", "mono": true, "tone": "green"}
+  ],
+  "callouts": [
+    {"node": "heap", "t": 5.2, "text": "已有 7 个旧实例无需搬移：尾端 8 个 filler 槽被 GC 视为合法 1-word 填充对象自动回收。", "side": "bottom", "tone": "green"}
+  ],
+  "note": "来源：deps/v8/src/objects/map.h、map-updater.cc、js-function.cc 与 calc/02.py。"
+}

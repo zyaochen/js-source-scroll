@@ -1,0 +1,25 @@
+{
+  "type": "decision_tree",
+  "title": "删属性、空原型与超限动态键各自通往字典退化",
+  "subtitle": "V8 14.6（Node.js v26.15.1）对象属性操作是否触发 NormalizeProperties 判定路径",
+  "badge": "退化判定",
+  "width": 1160,
+  "nodes": [
+    {"id": "q1", "kind": "question", "label": "是否执行 delete obj.k 或使用 null 原型创建？"},
+    {"id": "d_del", "kind": "antipattern", "label": "立即字典模式（NameDictionary）", "detail": "2024 年已删末属性快速回滚；delete 与 Object.create(null) 均直入慢模式", "tone": "red"},
+    {"id": "q2", "kind": "question", "label": "新增属性是否以动态键 obj[k] 写入且无剩余槽？"},
+    {"id": "q3", "kind": "question", "label": "总属性数是否超过 kMaxNumberOfDescriptors(1020)？"},
+    {"id": "d_soft", "kind": "antipattern", "label": "命中软上限 TooManyFastProperties", "detail": "空字面量 {} 第 20 个动态键（external=15 > 12）触发 NormalizeProperties", "tone": "amber"},
+    {"id": "d_hard", "kind": "antipattern", "label": "命中硬上限 1020 触发字典退化", "detail": "超出 10 位描述符索引（或过渡边超 1536）时强制切为字典模式", "tone": "red"},
+    {"id": "d_fast", "kind": "recommend", "label": "维持快属性（In-Object / PropertyArray）", "detail": "固定整数偏移直访，完整保留单态/多态 IC 与 Maglev/Turboshaft 优化", "tone": "green"}
+  ],
+  "edges": [
+    {"from": "q1", "to": "d_del", "label": "是", "tone": "red"},
+    {"from": "q1", "to": "q2", "label": "否", "tone": "blue"},
+    {"from": "q2", "to": "d_soft", "label": "external > max(12, inobj)", "tone": "amber"},
+    {"from": "q2", "to": "q3", "label": "命名写入或未超软限", "tone": "blue"},
+    {"from": "q3", "to": "d_hard", "label": "是 (>1020)", "tone": "red"},
+    {"from": "q3", "to": "d_fast", "label": "否 (<=1020)", "tone": "green"}
+  ],
+  "note": "来源：deps/v8/src/objects/lookup.cc、map-inl.h、map.cc 与 calc/02.py。"
+}

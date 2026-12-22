@@ -1,0 +1,29 @@
+{
+  "type": "state_machine",
+  "title": "仅转 Double 会弃用 Map，其余表示就地宽化",
+  "subtitle": "V8 14.6 Representation::CanBeInPlaceChangedTo：区别于旧版直觉的真实弃用边界",
+  "badge": "表示迁移",
+  "width": 1140,
+  "row_height": 170,
+  "states": [
+    {"id": "none", "label": "kNone (v)", "sub": "未初始化字段占位", "row": 0, "col": 0, "tone": "slate", "icon": "clock"},
+    {"id": "smi", "label": "kSmi (s)", "sub": "整数直接编码在槽内", "row": 0, "col": 1, "tone": "blue", "icon": "server"},
+    {"id": "heap", "label": "kHeapObject (h)", "sub": "堆对象引用 + FieldType", "row": 1, "col": 0, "tone": "blue", "icon": "server"},
+    {"id": "dbl", "label": "kDouble (d)", "sub": "可变 HeapNumber 盒装", "row": 0, "col": 2, "tone": "amber", "icon": "crown"},
+    {"id": "tag", "label": "kTagged (t)", "sub": "任意 JS 值（最宽表示）", "row": 1, "col": 2, "tone": "green", "icon": "server"}
+  ],
+  "transitions": [
+    {"from": "none", "to": "smi", "label": "就地宽化", "tone": "green", "curve": -16},
+    {"from": "none", "to": "heap", "label": "就地宽化", "tone": "green", "curve": 18},
+    {"from": "smi", "to": "dbl", "label": "弃用旧 Map 并迁移", "tone": "red", "style": "dashed", "curve": -22},
+    {"from": "smi", "to": "tag", "label": "就地宽化", "tone": "green", "curve": 18},
+    {"from": "heap", "to": "tag", "label": "就地宽化", "tone": "green", "curve": 16},
+    {"from": "dbl", "to": "tag", "label": "盒装 Double 就地转 Tagged", "tone": "green", "curve": 24}
+  ],
+  "guards_title": "V8 14.6 表示宽化规则（deps/v8/src/objects/property-details.h）",
+  "guards": [
+    "MightCauseMapDeprecation 仅对 kNone->kDouble 与 kSmi->kDouble 返回 true：需为存量对象分配 HeapNumber 盒装",
+    "FieldConstness 从 kConst 退化为 kMutable 通过 UpdateFieldType 就地改描述符并反优化依赖该常量假设的 JIT 代码"
+  ],
+  "note": "来源：deps/v8/src/objects/property-details.h 与 map-updater.cc。"
+}

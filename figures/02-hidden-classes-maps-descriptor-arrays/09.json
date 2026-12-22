@@ -1,0 +1,73 @@
+{
+  "type": "matrix_diff",
+  "title": "删一属性让百万对象堆从 120 扩至 856 MB",
+  "subtitle": "示意算例（calc/02.py）：100 万个 12 属性 ReqContext 对象在 Node.js v26.15.1（kTaggedSize=8 B）下的实算对照",
+  "badge": "算例对照",
+  "width": 1240,
+  "name_col_width": 196,
+  "name_col_title": "构造与操作方式",
+  "columns": ["单对象字节", "100 万对象堆占用", "相对基线", "关键根因"],
+  "rows": [
+    {
+      "name": "方案 A：构造函数内联",
+      "subtitle": "Slack Tracking 后",
+      "badge": "基线 1.00x",
+      "tone": "green",
+      "cells": [
+        "120 B",
+        "120.00 MB (114.44 MiB)",
+        "1.00x",
+        "12 槽内联，共享 Map 72 B 与 DA 320 B"
+      ]
+    },
+    {
+      "name": "方案 B：{} 字面量溢出",
+      "subtitle": "4 内联 + 8 溢出",
+      "badge": "+20% 1.20x",
+      "tone": "blue",
+      "cells": [
+        "144 B",
+        "144.00 MB (137.33 MiB)",
+        "1.20x",
+        "PropertyArray 按 +3 扩至 9 槽（88 B）"
+      ]
+    },
+    {
+      "name": "方案 C1：delete 删 1 键",
+      "subtitle": "留 11 键进字典",
+      "badge": "+736 MB 7.13x",
+      "tone": "red",
+      "cells": [
+        "856 B",
+        "856.00 MB (816.35 MiB)",
+        "7.13x",
+        "12+2=14 扩至 32 桶字典（832 B）"
+      ]
+    },
+    {
+      "name": "方案 C2：null 原型新建",
+      "subtitle": "直接写 11 键",
+      "badge": "+352 MB 3.93x",
+      "tone": "amber",
+      "cells": [
+        "472 B",
+        "472.00 MB (450.13 MiB)",
+        "3.93x",
+        "11 键扩至 16 桶字典（448 B），失 IC"
+      ]
+    },
+    {
+      "name": "方案 D：Swiss 字典对照",
+      "subtitle": "编译期关闭参考",
+      "badge": "opt-in 3.20x",
+      "tone": "slate",
+      "cells": [
+        "384 B",
+        "384.00 MB (366.21 MiB)",
+        "3.20x",
+        "16 桶 328 B + Meta 32 B，仍高于快模式"
+      ]
+    }
+  ],
+  "note": "来源：按机制构造的示意算例，全部数值由 calc/02.py 复算输出。"
+}

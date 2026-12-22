@@ -1,0 +1,94 @@
+{
+  "type": "log_tape",
+  "title": "原语堆对象剖面：压缩与非压缩的字节差",
+  "subtitle": "同为 V8 14.6 对象，4 B 与 8 B 槽宽直接改写 HeapNumber、Oddball 与 BigInt 的头大小与对齐填充",
+  "badge": "内存剖面",
+  "panels": [
+    {
+      "label": "(a) 压缩 64 位（kTaggedSize = 4 B，StaticRoots 从笼首 0x11 紧密排布）",
+      "replicas": [
+        {
+          "label": "HeapNumber",
+          "role": "12 B",
+          "icon": "bolt",
+          "tone": "blue",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "map_ (4 B)", "state": "committed"},
+            {"idx": 2, "term": 4, "cmd": "value_ (8 B)", "state": "committed"}
+          ]
+        },
+        {
+          "label": "Oddball",
+          "role": "28 B (0x1c)",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 4,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "map_ (4 B)", "state": "committed"},
+            {"idx": 2, "term": 4, "cmd": "num_raw (8 B)", "state": "committed"},
+            {"idx": 3, "term": 12, "cmd": "3x ptr (12 B)", "state": "committed"},
+            {"idx": 4, "term": 24, "cmd": "kind_ (4 B)", "state": "committed"}
+          ]
+        },
+        {
+          "label": "BigInt (1d)",
+          "role": "16 B 无填充",
+          "icon": "server",
+          "tone": "purple",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "map_ (4 B)", "state": "committed"},
+            {"idx": 2, "term": 4, "cmd": "bitfield_ (4 B)", "state": "committed"},
+            {"idx": 3, "term": 8, "cmd": "digit[0] (8 B)", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "StaticReadOnlyRoot：undefined=0x11、null=0x2d、false=0x55、true=0x71，相邻 Oddball 恰好差 28 B"
+    },
+    {
+      "label": "(b) 非压缩 64 位（Node.js v26.15.1 默认：kTaggedSize = 8 B，BigInt 需 4 B 对齐填充）",
+      "replicas": [
+        {
+          "label": "HeapNumber",
+          "role": "16 B",
+          "icon": "bolt",
+          "tone": "amber",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "map_ (8 B)", "state": "committed"},
+            {"idx": 2, "term": 8, "cmd": "value_ (8 B)", "state": "committed"}
+          ]
+        },
+        {
+          "label": "Oddball",
+          "role": "48 B (0x30)",
+          "icon": "crown",
+          "tone": "amber",
+          "commit_idx": 4,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "map_ (8 B)", "state": "committed"},
+            {"idx": 2, "term": 8, "cmd": "num_raw (8 B)", "state": "committed"},
+            {"idx": 3, "term": 16, "cmd": "3x ptr (24 B)", "state": "committed"},
+            {"idx": 4, "term": 40, "cmd": "kind_ (8 B)", "state": "committed"}
+          ]
+        },
+        {
+          "label": "BigInt (1d)",
+          "role": "24 B 含填充",
+          "icon": "server",
+          "tone": "red",
+          "commit_idx": 4,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "map_ (8 B)", "state": "committed"},
+            {"idx": 2, "term": 8, "cmd": "bitfield_ (4 B)", "state": "committed"},
+            {"idx": 3, "term": 12, "cmd": "padding_ (4 B)", "state": "conflict"},
+            {"idx": 4, "term": 16, "cmd": "digit[0] (8 B)", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "BIGINT_NEEDS_PADDING 补齐 4 B 使 raw_digits 8 字节对齐；0n 在压缩下占 8 B，非压缩占 16 B"
+    }
+  ],
+  "note": "来源：deps/v8/src/objects/heap-number.h、oddball.h、bigint.h、static-roots-intl-wasm.h 与 calc/01.py。"
+}

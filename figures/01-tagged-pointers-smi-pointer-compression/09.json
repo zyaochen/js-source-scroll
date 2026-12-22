@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "指针压缩三类生产红线与实测算例对照",
+  "subtitle": "从公开工程事故与 2,000 万条事件记录算例看清 4 GiB 笼、共享笼与 Smi 越界的触发边界",
+  "badge": "事故与算例",
+  "width": 1180,
+  "name_col_width": 195,
+  "name_col_title": "场景 / 事故",
+  "columns": ["触发根因", "实测或算例表现", "源码级防线或解法", "工程代价与边界"],
+  "rows": [
+    {
+      "name": "VS Code / Electron",
+      "subtitle": "公开事故 (2022-2023)",
+      "badge": "4 GiB 硬顶",
+      "tone": "red",
+      "cells": [
+        "Electron 14+ 启用指针压缩锁死单堆 4 GiB",
+        "大型 TS Monorepo 中 tsserver 反复 OOM，--max-memory=8192 无效",
+        "vscode#191019 新增外置非压缩 Node 运行 TS Server",
+        "进程解耦后解除 4 GiB 限制，但多一份常驻 Node 进程开销"
+      ]
+    },
+    {
+      "name": "Cloudflare Workers",
+      "subtitle": "公开事故 (2021-2025)",
+      "badge": "共享笼挤兑",
+      "tone": "amber",
+      "cells": [
+        "V8 9.2 共享笼将整进程数千 Isolate 锁进同一 4 GiB",
+        "长期无法采用官方 V8 Sandbox，被迫维护非受支持无共享笼分支",
+        "联合 Igalia 落地 IsolateGroup，单组独立 4 GiB 堆 + 4 GiB 缓冲",
+        "Node v26 通过 #60254 接入多笼，单 Isolate 仍上限 4 GiB"
+      ]
+    },
+    {
+      "name": "Node.js v22 压缩构建",
+      "subtitle": "公开事故 (2024-2025)",
+      "badge": "构建与堆外冲突",
+      "tone": "purple",
+      "cells": [
+        "静态存储 C++ ArrayBuffer 违背沙箱约束，mksnapshot 失败",
+        "v22.5.1 后至 v24.1 指针压缩编译持续断裂 (#54531)",
+        "#58171 移除废弃沙箱初始化并解耦压缩与沙箱构建开关",
+        "脱离沙箱的指针压缩仍非 V8 官方默认组合，易随上游变更回归"
+      ]
+    },
+    {
+      "name": "2,000 万记录算例",
+      "subtitle": "示意定量推演",
+      "badge": "calc/01.py",
+      "tone": "blue",
+      "cells": [
+        "每条 9 槽 + 3 个 HeapNumber；id 跨越 2^30-1 触发二次装箱",
+        "压缩 1,373.3 MiB 省 40.0%；id 越界涨至 1,602.2 MiB (+16.7%)",
+        "3 浮点迁入 Float64Array 仅 457.8 MiB 堆外内存，零 GC 扫描",
+        "5,500 万条达 3,776.6 MiB 逼近 4,096 MiB 笼顶，需按需拆 Worker"
+      ]
+    }
+  ],
+  "note": "来源：microsoft/vscode#151245 & #191019、Cloudflare Blog (2025)、nodejs/node#54531 & #58171 及 calc/01.py。"
+}

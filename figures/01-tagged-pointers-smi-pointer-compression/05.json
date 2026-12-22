@@ -1,0 +1,27 @@
+{
+  "type": "state_machine",
+  "title": "数值装箱与 NaN 静默规范化状态流转",
+  "subtitle": "FactoryBase::NewNumber 先尝试内联 Smi，失败后按 -0.0、NaN 与浮点边界走装箱或只读单例",
+  "badge": "数值状态机",
+  "row_height": 175,
+  "states": [
+    {"id": "input", "label": "IEEE 754 double", "sub": "算术结果或外部传入 64 位浮点", "row": 0, "col": 0, "tone": "blue", "icon": "bolt"},
+    {"id": "smi", "label": "Inline Smi", "sub": "零堆分配：31 位或 32 位有符号整数", "row": 0, "col": 1, "tone": "green", "icon": "crown"},
+    {"id": "ro", "label": "ReadOnly 单例", "sub": "minus_zero_value / nan_value 复用", "row": 1, "col": 0, "tone": "teal", "icon": "server"},
+    {"id": "hn", "label": "HeapNumber", "sub": "12 B/16 B 不可变堆对象或可变槽", "row": 1, "col": 1, "tone": "amber", "icon": "clock"},
+    {"id": "qnan", "label": "静默 quiet_NaN", "sub": "阻断用户伪造 kHoleNanInt64", "row": 1, "col": 2, "tone": "red", "icon": "crash"}
+  ],
+  "transitions": [
+    {"from": "input", "to": "smi", "label": "IsSmiDouble 且非 -0.0", "tone": "green", "curve": -16},
+    {"from": "input", "to": "ro", "label": "命中 -0.0 / 规范 NaN", "tone": "teal", "curve": 18},
+    {"from": "input", "to": "hn", "label": "小数或超 Smi 边界", "tone": "amber", "curve": 14},
+    {"from": "hn", "to": "qnan", "label": "写入 FixedDoubleArray 遇 NaN", "tone": "red", "curve": -18},
+    {"from": "smi", "to": "hn", "label": "溢出 2^30-1 或 2^31-1", "tone": "amber", "style": "dashed", "curve": 24}
+  ],
+  "guards_title": "数值不变量守卫（Number Invariants）",
+  "guards": [
+    "IsSmiDouble 显式排除 -0.0：防止 Object.is(-0, +0) 退化为 true 破坏 ECMA-262 语义",
+    "FixedDoubleArray::set 强制静默任意 NaN：避免用户位模式撞上 kHoleNanInt64 哨兵引发越界漏洞"
+  ],
+  "note": "来源：deps/v8/src/numbers/conversions-inl.h、factory-base-inl.h、fixed-array-inl.h 与 setup-heap-internal.cc。"
+}

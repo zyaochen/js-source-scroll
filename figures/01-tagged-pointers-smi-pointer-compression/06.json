@@ -1,0 +1,30 @@
+{
+  "type": "spacetime",
+  "title": "x64 与 arm64 两指令解压压缩指针时序",
+  "subtitle": "读出 32 位压缩槽后无需分支判 Smi，直接叠加 4 GiB 对齐基址寄存器 r14 / x28 还原 64 位地址",
+  "badge": "指令时序",
+  "width": 1120,
+  "lane_height": 96,
+  "nodes": [
+    {"id": "mem", "label": "V8 Heap Slot", "role": "4 B Tagged_t", "tone": "slate", "icon": "server"},
+    {"id": "x64", "label": "x64 Pipeline", "role": "基址 r14 / 根 r13", "tone": "blue", "icon": "bolt"},
+    {"id": "arm", "label": "arm64 Pipeline", "role": "基址 x28 / 根 x26", "tone": "green", "icon": "bolt"},
+    {"id": "root", "label": "StaticRoots", "role": "笼首只读区 0x11..", "tone": "purple", "icon": "crown"}
+  ],
+  "events": [
+    {"node": "x64", "t": 3.0, "kind": "dot", "label": "零扩展清零高 32 位", "tone": "blue"},
+    {"node": "arm", "t": 6.6, "kind": "dot", "label": "低 32 位为 0，ORR 等价 ADD", "tone": "green"},
+    {"node": "root", "t": 9.3, "kind": "dot", "label": "cmp r32, 0x11 直判 undefined", "tone": "purple"}
+  ],
+  "messages": [
+    {"from": "mem", "to": "x64", "t1": 0.6, "t2": 2.2, "label": "movl dst, [obj+off-1]", "mono": true, "tone": "blue"},
+    {"from": "x64", "to": "x64", "t1": 3.3, "t2": 4.4, "label": "addq dst, r14", "mono": true, "tone": "blue"},
+    {"from": "mem", "to": "arm", "t1": 5.1, "t2": 6.2, "label": "ldr wDst, [xObj, #off-1]", "mono": true, "tone": "green"},
+    {"from": "arm", "to": "arm", "t1": 6.9, "t2": 7.9, "label": "orr xDst, x28, xDst", "mono": true, "tone": "green"},
+    {"from": "mem", "to": "root", "t1": 8.1, "t2": 9.0, "label": "直接比对 32 位偏移 0x11", "tone": "purple"}
+  ],
+  "callouts": [
+    {"node": "x64", "t": 2.6, "text": "高 32 位对 Smi 无关（SmiToInt 只截断低 32 位右移 1 位），解压路径彻底省去分支预测开销。", "side": "bottom", "tone": "blue"}
+  ],
+  "note": "来源：deps/v8/src/codegen/x64/macro-assembler-x64.cc、arm64/macro-assembler-arm64.cc 与 static-roots-intl-wasm.h。"
+}

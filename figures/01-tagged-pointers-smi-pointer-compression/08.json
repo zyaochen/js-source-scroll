@@ -1,0 +1,25 @@
+{
+  "type": "decision_tree",
+  "title": "服务端与端侧是否启用指针压缩选型树",
+  "subtitle": "按单 Isolate 堆体量、原生插件 ABI 与多租户密度逐层判断，避开 4 GiB 隐性 OOM",
+  "badge": "选型决策",
+  "width": 1160,
+  "nodes": [
+    {"id": "q1", "kind": "question", "label": "单个 V8 Isolate 峰值老生代是否可能超过 3.5 GiB？"},
+    {"id": "o_nocomp", "kind": "recommend", "label": "标准 Node.js 非压缩 64 位构建", "detail": "common.gypi 默认关闭压缩；配合 --max-old-space-size 支持大堆与 32 位 Smi", "tone": "blue"},
+    {"id": "q2", "kind": "question", "label": "是否依赖仅编译为旧 NAN/V8 C++ ABI 的闭源原生插件？"},
+    {"id": "o_napi", "kind": "recommend", "label": "先迁至 Node-API (N-API) 或保持非压缩", "detail": "指针压缩改变 V8 C++ ABI，Node-API 稳定层不受影响，旧 NAN 插件需重编", "tone": "amber"},
+    {"id": "q3", "kind": "question", "label": "单进程是否承载大量小 Isolate 或受容器内存紧约束？"},
+    {"id": "o_comp", "kind": "recommend", "label": "启用指针压缩 + 多笼 IsolateGroup", "detail": "如 Chrome / Electron / Workers / 多笼 Node.js，平均省 40%（最高 43%）V8 堆内存", "tone": "green"},
+    {"id": "warn", "kind": "antipattern", "label": "反模式：在压缩构建中传 --max-old-space-size=8192", "detail": "编译期 4 GiB 笼无法被运行期参数突破，超额任务需外置非压缩 Node 或移入 TypedArray", "tone": "red"}
+  ],
+  "edges": [
+    {"from": "q1", "to": "o_nocomp", "label": "是（大单体堆 / 大型构建）", "tone": "blue"},
+    {"from": "q1", "to": "q2", "label": "否（单堆 <= 3.5 GiB）", "tone": "green"},
+    {"from": "q2", "to": "o_napi", "label": "是（旧 NAN 二进制）", "tone": "amber"},
+    {"from": "q2", "to": "q3", "label": "否（纯 JS / Node-API）", "tone": "green"},
+    {"from": "q3", "to": "o_comp", "label": "是（高密微服务 / 边缘多租户）", "tone": "green"},
+    {"from": "o_comp", "to": "warn", "label": "运维红线", "tone": "red"}
+  ],
+  "note": "来源：Node.js v26.15.1 common.gypi / configure.py、Electron V8 Memory Cage 文档与 Cloudflare Workers 实践。"
+}

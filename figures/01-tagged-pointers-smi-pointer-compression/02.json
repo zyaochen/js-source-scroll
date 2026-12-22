@@ -1,0 +1,81 @@
+{
+  "type": "log_tape",
+  "title": "低两位标记区分 Smi、堆对象、弱引用与转发",
+  "subtitle": "利用对象 4 B / 8 B 对齐空出的低 2 bit，免去独立类型头字段",
+  "badge": "位布局剖面",
+  "panels": [
+    {
+      "label": "(a) 64 位非压缩模式（Node.js v26.15.1 默认：kTaggedSize = 8 B，32 位 Smi）",
+      "replicas": [
+        {
+          "label": "Smi (32-bit)",
+          "role": "LSB = 0",
+          "icon": "bolt",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 63, "cmd": "int32[31..0]", "state": "committed"},
+            {"idx": 2, "term": 31, "cmd": "00..00 (31b)", "state": "committed"},
+            {"idx": 3, "term": 0, "cmd": "tag = 0", "state": "committed"}
+          ]
+        },
+        {
+          "label": "Strong Ptr",
+          "role": "LSB = 01",
+          "icon": "server",
+          "tone": "blue",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 63, "cmd": "addr[63..32]", "state": "committed"},
+            {"idx": 2, "term": 31, "cmd": "addr[31..2]", "state": "committed"},
+            {"idx": 3, "term": 1, "cmd": "tag = 01", "state": "committed"}
+          ]
+        },
+        {
+          "label": "Weak / Fwd",
+          "role": "11 / 00",
+          "icon": "clock",
+          "tone": "amber",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 63, "cmd": "addr[63..32]", "state": "committed"},
+            {"idx": 2, "term": 31, "cmd": "0x00000003 清空", "state": "conflict"},
+            {"idx": 3, "term": 1, "cmd": "11 弱 / 00 转发", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "非压缩 64 位下 Smi 位于高 32 位，取值右移 32 位；强引用解引用时偏移减 1 零指令去标签"
+    },
+    {
+      "label": "(b) 64 位指针压缩模式（Chrome / Electron / Workers：kTaggedSize = 4 B，31 位 Smi）",
+      "replicas": [
+        {
+          "label": "Smi (31-bit)",
+          "role": "LSB = 0",
+          "icon": "bolt",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 63, "cmd": "高 32 位忽略", "state": "committed"},
+            {"idx": 2, "term": 31, "cmd": "int31[30..0]", "state": "committed"},
+            {"idx": 3, "term": 0, "cmd": "tag = 0", "state": "committed"}
+          ]
+        },
+        {
+          "label": "Compressed",
+          "role": "base + off",
+          "icon": "server",
+          "tone": "blue",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 63, "cmd": "cage_base 高32位", "state": "committed"},
+            {"idx": 2, "term": 31, "cmd": "offset[31..2]", "state": "committed"},
+            {"idx": 3, "term": 1, "cmd": "tag = w1", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "堆内只存低 32 位 Tagged_t；Smi 缩为 [-2^30, 2^30-1]，清空弱引用低 32 位恒为 3"
+    }
+  ],
+  "note": "来源：Node.js v26.15.1 deps/v8/include/v8-internal.h、src/objects/tagged.h 与 src/common/globals.h。"
+}

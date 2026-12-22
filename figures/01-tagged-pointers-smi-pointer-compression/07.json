@@ -1,0 +1,37 @@
+{
+  "type": "quorum_ring",
+  "mode": "quorum",
+  "title": "4 GiB 主笼、外部代码空间与多笼隔离边界",
+  "subtitle": "主笼承载 JS 对象与只读根，外部代码空间与受信任空间各自独立对齐，多 IsolateGroup 打破整进程 4 GiB 封顶",
+  "badge": "地址空间拓扑",
+  "body_height": 480,
+  "nodes": [
+    {"id": "ro", "label": "RO_SPACE", "tag": "StaticRoots 笼首", "angle": -90, "tone": "purple", "icon": "crown"},
+    {"id": "heap", "label": "JS Heap Cage", "tag": "4 GiB 对齐主笼", "angle": -18, "tone": "blue", "icon": "server"},
+    {"id": "ext", "label": "Ext Code Space", "tag": "可跨 4 GiB 折返", "angle": 54, "tone": "amber", "icon": "bolt"},
+    {"id": "tbl", "label": "Pointer Tables", "tag": "EPT 512 MiB / JDT 256 MiB", "angle": 126, "tone": "teal", "icon": "clock"},
+    {"id": "grp2", "label": "IsolateGroup #2", "tag": "Worker 独立 4 GiB 笼", "angle": 198, "tone": "green", "icon": "server"}
+  ],
+  "groups": [
+    {"label": "IsolateGroup #1 (4 GiB 主笼)", "members": ["ro", "heap"], "tone": "blue"},
+    {"label": "沙箱外受信任 / 代码区", "members": ["ext", "tbl"], "tone": "amber"}
+  ],
+  "edges": [
+    {"from": "heap", "to": "ext", "label": "ExternalCode 折返解压", "tone": "amber", "curve": 16},
+    {"from": "heap", "to": "tbl", "label": "32 位句柄索引(移位防越界)", "tone": "teal", "curve": 16},
+    {"from": "heap", "to": "grp2", "label": "PtrComprCageAccessScope 切基址", "tone": "green", "dashed": true, "curve": -18}
+  ],
+  "side_notes": [
+    {
+      "title": "为何单笼锁死 4 GiB",
+      "text": "32 位压缩偏移按 4 B 对齐且低 2 位留作标签，但指针压缩直接按字节寻址偏移 0..2^32-1，因此 kPtrComprCageReservationSize 恒为 4 GiB。",
+      "tone": "blue"
+    },
+    {
+      "title": "共享笼 vs 多笼",
+      "text": "V8 9.2 共享笼用全局静态 base_，多笼模式改为 thread_local base_，Node v26 通过 IsolateGroup::Create() 为 Worker 分配独立笼。",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：deps/v8/src/common/ptr-compr.h、ptr-compr.cc、v8-internal.h 与 src/api/environment.cc。"
+}

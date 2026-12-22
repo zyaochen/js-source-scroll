@@ -1,0 +1,54 @@
+{
+  "type": "evolution_chain",
+  "title": "动态对象靠 Map、过渡树与字典跑出静态速度",
+  "subtitle": "V8 14.6（Node.js v26.15.1）对象属性模型的三阶演进与兜底边界",
+  "badge": "全篇主线",
+  "width": 1160,
+  "cols": 3,
+  "steps": [
+    {
+      "era": "基线痛点",
+      "title": "每对象自带哈希表",
+      "problem": "JS 允许运行期任意增删属性，朴素实现逐对象查字典",
+      "breakthrough": "语义最直接，增删任意键均无需重算布局",
+      "new_pain": "每次属性读都要算哈希与探测，内存膨胀 4–7 倍",
+      "tone": "slate"
+    },
+    {
+      "era": "快模式核心",
+      "title": "Map + 共享 DescriptorArray",
+      "problem": "同类实例重复存放键名与属性标志浪费大量堆空间",
+      "breakthrough": "对象只存值与 1 个 Map 指针，靠过渡树复用固定整数偏移",
+      "new_pain": "属性顺序分叉、Smi 转 Double 会裂变过渡树或弃用 Map",
+      "tone": "blue"
+    },
+    {
+      "era": "慢模式兜底",
+      "title": "NameDictionary 哈希退化",
+      "problem": "超 1020 属性、delete 或空原型对象不适合维护过渡树",
+      "breakthrough": "NormalizeProperties 切回三槽开放寻址表，稳住元数据上限",
+      "new_pain": "对象内槽清空、IC 固定偏移失效，热点访问退化为探测",
+      "tone": "amber"
+    }
+  ],
+  "branches": [
+    {
+      "title": "快路径护栏",
+      "detail": "构造函数统一初始化顺序，配合 7 次 Slack Tracking 回收冗余槽",
+      "tone": "green"
+    },
+    {
+      "title": "慢路径红线",
+      "detail": "2024 年 V8 移除末属性快速删除，任意 delete 均触发字典退化",
+      "tone": "red"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "title": "版本口径",
+      "text": "Node.js v26.15.1 默认 64 位非压缩指针（kTaggedSize=8 B），Map=72 B，SwissNameDictionary 默认关闭。",
+      "tone": "blue"
+    }
+  ],
+  "note": "来源：Node.js v26.15.1 deps/v8/src/objects/map.tq、lookup.cc 与 calc/02.py。"
+}

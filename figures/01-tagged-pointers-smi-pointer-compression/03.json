@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "低位标记指针与 NaN 装箱四维工程取舍",
+  "subtitle": "V8 用低 2 bit 标记换 4 B 压缩槽宽，SpiderMonkey 与 LuaJIT 用 NaN 尾数换浮点零装箱",
+  "badge": "路线对照",
+  "width": 1160,
+  "name_col_width": 185,
+  "name_col_title": "引擎方案",
+  "columns": ["槽位宽度与指针压缩", "浮点数与整数存储", "指针解引用开销", "虚拟地址空间假设"],
+  "rows": [
+    {
+      "name": "V8 Tagged Pointer",
+      "subtitle": "压缩 64 位",
+      "badge": "4 B 槽宽",
+      "tone": "blue",
+      "cells": [
+        "堆内槽宽 4 B，节省约 40% 堆内存",
+        "31 位 Smi 内联；浮点装箱为 12 B HeapNumber",
+        "偏移 -1 去标签 + 基址寄存器加/或运算",
+        "仅要求 4 GiB 对齐笼，兼容 57 位 LA57 地址"
+      ]
+    },
+    {
+      "name": "V8 Tagged Pointer",
+      "subtitle": "非压缩 64 位",
+      "badge": "Node 默认",
+      "tone": "green",
+      "cells": [
+        "堆内槽宽 8 B，无 4 GiB 堆大小红线",
+        "32 位 Smi 内联；浮点装箱为 16 B HeapNumber",
+        "寻址偏移 -1 零额外掩码指令",
+        "仅依赖对象 8 B 对齐，不限定高 17 位地址"
+      ]
+    },
+    {
+      "name": "SpiderMonkey",
+      "subtitle": "JS_PUNBOX64",
+      "badge": "NaN 装箱",
+      "tone": "amber",
+      "cells": [
+        "固定 8 B JS::Value，难以压缩至 4 B",
+        "所有 IEEE 754 double 内联零装箱；int32 放低 32 位",
+        "需清除高 17 位 tag 掩码后方能解引用",
+        "要求用户态指针落在低 47 位内"
+      ]
+    },
+    {
+      "name": "LuaJIT (LJ_GC64)",
+      "subtitle": "TValue 联合体",
+      "badge": "NaN 装箱",
+      "tone": "purple",
+      "cells": [
+        "固定 8 B TValue，高 13 位全 1 + 4 位 itype",
+        "double 原生内联，LJ_DUALNUM 下 int32 免装箱",
+        "按位取反标签与掩码提取低 47 位 GC 指针",
+        "指针宽度受 47 位上限约束，依赖 OS 映射范围"
+      ]
+    }
+  ],
+  "note": "来源：deps/v8/src/objects/tagged.h、SpiderMonkey js/public/Value.h 与 LuaJIT src/lj_obj.h。"
+}

@@ -1,0 +1,53 @@
+{
+  "type": "evolution_chain",
+  "title": "64 位值表示演进：从裸指针到多笼压缩隔离",
+  "subtitle": "每一步压缩内存的破局，都在下一阶段逼出位宽上限与多租户隔离的新约束",
+  "badge": "演进链",
+  "cols": 3,
+  "steps": [
+    {
+      "era": "阶段 1 · 64 位非压缩",
+      "title": "8 B Tagged 值与 32 位 Smi",
+      "problem": "32 位地址空间耗尽，Chrome 2014 切向 64 位",
+      "breakthrough": "指针扩至 64 位，Smi 扩至 32 位，无 4 GiB 堆上限",
+      "new_pain": "占堆约 70% 的 Tagged 槽位翻倍，内存暴涨且缓存命中下降",
+      "tone": "slate"
+    },
+    {
+      "era": "阶段 2 · 共享 4 GiB 笼",
+      "title": "32 位偏移 + r14/x28 基址",
+      "problem": "64 位堆膨胀挤压端侧内存与 GC 遍历带宽",
+      "breakthrough": "V8 8.0 压缩堆省 40%-43%，静态根编译期直判",
+      "new_pain": "V8 9.2 共享笼把整进程所有 Isolate 锁死在 4 GiB 内",
+      "tone": "blue"
+    },
+    {
+      "era": "阶段 3 · 多笼隔离",
+      "title": "IsolateGroup 每组独立 4 GiB",
+      "problem": "Workers 与多 Worker Node.js 撞穿单进程 4 GiB 墙",
+      "breakthrough": "Cloudflare 与 Igalia 落地 IsolateGroup，Node v26 接入",
+      "new_pain": "单 Isolate 仍受 4 GiB 限制，原生堆外指针待迁入沙箱",
+      "tone": "green"
+    }
+  ],
+  "branches": [
+    {
+      "title": "Node.js 默认非压缩路线",
+      "detail": "common.gypi 默认关闭指针压缩，保留 32 位 Smi 与 >4 GiB 单堆能力",
+      "tone": "amber"
+    },
+    {
+      "title": "Chrome / Electron / Workers 路线",
+      "detail": "默认启用压缩笼 + StaticRoots + V8 Sandbox，优先省 40% 堆与安全隔离",
+      "tone": "teal"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "title": "核心权衡",
+      "text": "指针压缩是编译期常量抉择：用 31 位 Smi 与 4 GiB 笼红线换回 40% 堆内存与更高 L1/L2 缓存密度。",
+      "tone": "purple"
+    }
+  ],
+  "note": "来源：v8.dev/blog/pointer-compression、v8-release-80/92 与 Node.js v26.15.1 common.gypi / environment.cc。"
+}
