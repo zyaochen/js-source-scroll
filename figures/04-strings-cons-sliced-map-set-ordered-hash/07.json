@@ -1,0 +1,32 @@
+{
+  "type": "state_machine",
+  "title": "空洞阈值触发原地压缩、翻倍扩容或半容量缩容",
+  "subtitle": "OrderedHashMap / OrderedHashSet（FixedArray 上限 128 Mi 槽，最大合法 2 次幂容量 2^24）状态机",
+  "badge": "生命周期",
+  "width": 1220,
+  "row_height": 155,
+  "states": [
+    {"id": "empty", "label": "RO 空表", "sub": "cap=0, buckets=0", "row": 0, "col": 0, "tone": "slate", "icon": "clock"},
+    {"id": "active", "label": "在役哈希表", "sub": "nof + nod < cap", "row": 0, "col": 1, "tone": "blue", "icon": "server"},
+    {"id": "compact", "label": "同容量重哈希", "sub": "new_cap = cap", "row": 0, "col": 2, "tone": "green", "icon": "bolt"},
+    {"id": "shrink", "label": "半容量缩容", "sub": "new_cap=cap/2", "row": 1, "col": 0, "tone": "amber", "icon": "clock"},
+    {"id": "grow", "label": "翻倍扩容", "sub": "new_cap=cap*2", "row": 1, "col": 1, "tone": "purple", "icon": "crown"},
+    {"id": "oom", "label": "RangeError 崩溃", "sub": "cap > MaxCapacity()", "row": 1, "col": 2, "tone": "red", "icon": "crash"}
+  ],
+  "transitions": [
+    {"from": "empty", "to": "active", "label": "首次 set/add -> cap=4", "tone": "blue"},
+    {"from": "active", "to": "compact", "label": "满槽且 nod >= cap/2", "tone": "green"},
+    {"from": "compact", "to": "active", "label": "清洞写 NextTable", "tone": "green", "dashed": true, "curve": 28},
+    {"from": "active", "to": "shrink", "label": "delete 后 nof < cap/4", "tone": "amber"},
+    {"from": "shrink", "to": "active", "label": "减半重哈希", "tone": "amber", "dashed": true, "curve": -28},
+    {"from": "active", "to": "grow", "label": "满槽且 nod < cap/2", "tone": "purple"},
+    {"from": "grow", "to": "active", "label": "new_cap <= 2^24", "tone": "blue", "dashed": true, "curve": -26},
+    {"from": "grow", "to": "oom", "label": "2^25 > MaxCapacity", "tone": "red"}
+  ],
+  "guards": [
+    "Map::MaxCapacity = (134,217,728 - 3) / 7 = 19,173,960；Set::MaxCapacity = 26,843,545；两者最大 2 次幂容量均为 2^24 = 16,777,216",
+    "delete 仅在严格满足 nof < cap/4（即 2 * nof < num_buckets）时调用 Runtime::kMapShrink，防止阈值附近反复震荡",
+    "clear() 分配新表并在旧表 nod 槽写 kClearedTableSentinel(-1)，活跃迭代器遇此哨兵直接将游标归零"
+  ],
+  "note": "来源：deps/v8/src/objects/ordered-hash-table.{h,cc}、fixed-array.h、builtins-collections-gen.cc 与 calc/04.py。"
+}

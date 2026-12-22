@@ -1,0 +1,59 @@
+{
+  "type": "decision_tree",
+  "title": "十三字符门槛决定拼接与切片走零拷贝还是深拷贝",
+  "subtitle": "FactoryBase::NewConsString 与 Factory::NewProperSubString 的分配路由与父串解包路径",
+  "badge": "分配决策",
+  "width": 1220,
+  "nodes": [
+    {
+      "id": "root",
+      "kind": "question",
+      "label": "字符串操作入口（+ 拼接 或 slice/RegExp 截取）",
+      "detail": "检查结果长度 length 与操作类型",
+      "tone": "blue"
+    },
+    {
+      "id": "short",
+      "kind": "recommend",
+      "label": "length <= 2：命中单例/双字缓存",
+      "detail": "0 返 empty_string，1 查 256 单字节根，2 查 StringTable",
+      "tone": "green"
+    },
+    {
+      "id": "copy",
+      "kind": "recommend",
+      "label": "3 <= length < 13：直接拷贝成 SeqString",
+      "detail": "低于 kMinLength=13，切断父串引用，无保活泄漏",
+      "tone": "green"
+    },
+    {
+      "id": "ge13",
+      "kind": "question",
+      "label": "length >= 13：区分拼接还是切片",
+      "detail": "v8_flags.string_slices 为只读常量 true",
+      "tone": "amber"
+    },
+    {
+      "id": "cons",
+      "kind": "recommend",
+      "label": "拼接：建 32 B ConsString(first, second)",
+      "detail": "任一侧为 TwoByte 则整节点降级为 TwoByte；首访触发 SlowFlatten",
+      "tone": "blue"
+    },
+    {
+      "id": "sliced",
+      "kind": "antipattern",
+      "label": "切片：建 32 B SlicedString(parent, offset)",
+      "detail": "先解包多层切片防嵌套，但长期持有会永久钉住整块父串",
+      "tone": "red"
+    }
+  ],
+  "edges": [
+    {"from": "root", "to": "short", "label": "len <= 2", "tone": "green"},
+    {"from": "root", "to": "copy", "label": "3..12", "tone": "green"},
+    {"from": "root", "to": "ge13", "label": "len >= 13", "tone": "amber"},
+    {"from": "ge13", "to": "cons", "label": "a + b", "tone": "blue"},
+    {"from": "ge13", "to": "sliced", "label": "slice/RegExp", "tone": "red"}
+  ],
+  "note": "来源：deps/v8/src/heap/factory-base.cc（NewConsString）、factory.cc（NewProperSubString）与 string.h。"
+}

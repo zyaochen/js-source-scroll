@@ -1,0 +1,86 @@
+{
+  "type": "matrix_diff",
+  "title": "五种字符串形态与两类集合决定堆占用和查找上限",
+  "subtitle": "Node.js v26.15.1（V8 14.6.202.34，kTaggedSize=8 B 非压缩 / 4 B 压缩）核心结构总览",
+  "badge": "全景对照",
+  "width": 1240,
+  "name_col_title": "底层结构",
+  "name_col_width": 195,
+  "col_weights": [1.1, 1.3, 1.4, 1.3],
+  "columns": ["单对象头/槽开销", "核心触发条件", "性能优势", "生产风险边界"],
+  "rows": [
+    {
+      "name": "SeqOneByte / TwoByte",
+      "subtitle": "连续扁平串",
+      "badge": "直访",
+      "tone": "blue",
+      "cells": [
+        "16 B 头 + 1N / 2N B",
+        "字面量、短拷贝、扁平化后",
+        "O(1) 直访字符，支持 SIMD 扫描",
+        "含 1 个中文/Emoji 整串翻倍 2.00x"
+      ]
+    },
+    {
+      "name": "ConsString",
+      "subtitle": "延迟拼接二叉树",
+      "badge": "Rope",
+      "tone": "amber",
+      "cells": [
+        "32 B（压缩 20 B）",
+        "+ 拼接总长 >= 13",
+        "O(1) 拼接，避免循环重复拷贝",
+        "首次索引/正则触发 SlowFlatten 抖动"
+      ]
+    },
+    {
+      "name": "SlicedString",
+      "subtitle": "父串零拷贝视图",
+      "badge": "高危",
+      "tone": "red",
+      "cells": [
+        "32 B（压缩 20 B）",
+        "slice/RegExp 长度 >= 13",
+        "零拷贝切分，省去子串内存分配",
+        "16 字符子串可钉住 50 MiB 父串"
+      ]
+    },
+    {
+      "name": "Thin / External",
+      "subtitle": "内化转发与堆外串",
+      "badge": "桥接",
+      "tone": "purple",
+      "cells": [
+        "Thin 24 B / Ext 32 B",
+        "内化重定向 / 宿主零拷贝暴露",
+        "GC 短路消除重复；零拷贝接 C++ 内存",
+        "共享堆需走 StringForwardingTable"
+      ]
+    },
+    {
+      "name": "OrderedHashMap / Set",
+      "subtitle": "确定性有序哈希表",
+      "badge": "上限 2^24",
+      "tone": "green",
+      "cells": [
+        "Map 3 槽 / Set 2 槽",
+        "kLoadFactor=2，FixedArray 后端",
+        "O(1) 查找 + 确定性插入序迭代",
+        "单表硬顶 16,777,216 抛 RangeError"
+      ]
+    },
+    {
+      "name": "EphemeronHashTable",
+      "subtitle": "WeakMap / WeakSet",
+      "badge": "弱引用",
+      "tone": "slate",
+      "cells": [
+        "开放定址 2 槽/项",
+        "键为 JSReceiver 或非注册 Symbol",
+        "键死即清值，不阻塞对象回收",
+        "不动点超 10 轮切线性反查增 STW"
+      ]
+    }
+  ],
+  "note": "来源：Node.js v26.15.1 deps/v8/src/objects/{string.tq,string-table.cc,ordered-hash-table.h,hash-table.h} 与 calc/04.py。"
+}

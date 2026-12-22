@@ -1,0 +1,71 @@
+{
+  "type": "log_tape",
+  "title": "有序哈希表靠桶数组加紧凑数据槽保住插入序",
+  "subtitle": "OrderedHashMap（kLoadFactor=2，kEntrySize=3）在役态与废弃迁移态（NextTable + RemovedHoles）布局",
+  "badge": "集合布局",
+  "width": 1220,
+  "panels": [
+    {
+      "label": "(a) 在役 OrderedHashMap（容量 C=4，桶数 B=2）：顺序追加 DataTable 保障插入序，桶链倒挂实现 O(1) 查找",
+      "replicas": [
+        {
+          "label": "Header",
+          "role": "slot 0..2",
+          "icon": "crown",
+          "tone": "blue",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "nof=2", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "nod=1", "state": "committed"},
+            {"idx": 3, "term": 2, "cmd": "buckets=2", "state": "committed"}
+          ]
+        },
+        {
+          "label": "HashTable",
+          "role": "slot 3..4",
+          "icon": "bolt",
+          "tone": "amber",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": "b0", "cmd": "entry=2", "state": "committed"},
+            {"idx": 2, "term": "b1", "cmd": "entry=0", "state": "committed"}
+          ]
+        },
+        {
+          "label": "DataTable",
+          "role": "3 槽/项",
+          "icon": "server",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": "e0", "cmd": "(k0,v0,-1)", "state": "committed"},
+            {"idx": 2, "term": "e1", "cmd": "(hole,hole,-1)", "state": "conflict"},
+            {"idx": 3, "term": "e2", "cmd": "(k2,v2,e1)", "state": "committed"},
+            {"idx": 4, "term": "e3", "cmd": "未用槽", "state": "ghost"}
+          ]
+        }
+      ],
+      "callout": "删除仅把 key/val 写为 hash_table_hole_value 且保留 chain 链不断；迭代按 e0->e1(跳过)->e2 线性扫描"
+    },
+    {
+      "label": "(b) Rehash 后的废弃表（IsObsolete = !IsSmi(slot[0])）：复用头部记录新表指针与已删洞下标，供活跃迭代器迁移",
+      "replicas": [
+        {
+          "label": "Obsolete",
+          "role": "迁移链",
+          "icon": "clock",
+          "tone": "purple",
+          "commit_idx": 4,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "NextTable*", "state": "conflict"},
+            {"idx": 2, "term": 1, "cmd": "nod=1/-1", "state": "committed"},
+            {"idx": 3, "term": 2, "cmd": "buckets=2", "state": "committed"},
+            {"idx": 4, "term": 3, "cmd": "holeIdx=1", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "OrderedHashTableIterator::Transition 沿 NextTable 追到最新表，并扣除 index 之前被压缩掉的空洞数"
+    }
+  ],
+  "note": "来源：deps/v8/src/objects/ordered-hash-table.{h,cc}、builtins-collections-gen.cc 与 MozillaWiki。"
+}

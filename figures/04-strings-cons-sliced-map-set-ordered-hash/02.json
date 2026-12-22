@@ -1,0 +1,78 @@
+{
+  "type": "log_tape",
+  "title": "低七位编码区分五种字符串形态与单双字节布局",
+  "subtitle": "InstanceType[0..6] 位域（高位全 0 即 String）与非压缩 64 位（kTaggedSize=8 B）对象体排布",
+  "badge": "位域与内存",
+  "width": 1200,
+  "panels": [
+    {
+      "label": "(a) StringInstanceType 16 位布局：bits 7..15 全 0（kIsNotStringMask），bits 0..6 编码全部属性",
+      "replicas": [
+        {
+          "label": "InstanceType",
+          "role": "uint16",
+          "icon": "crown",
+          "tone": "blue",
+          "commit_idx": 6,
+          "entries": [
+            {"idx": 1, "term": "b0..2", "cmd": "RepTag(3b)", "state": "committed"},
+            {"idx": 2, "term": "b3", "cmd": "OneByte(1)", "state": "committed"},
+            {"idx": 3, "term": "b4", "cmd": "UncachedExt", "state": "committed"},
+            {"idx": 4, "term": "b5", "cmd": "NotIntern", "state": "committed"},
+            {"idx": 5, "term": "b6", "cmd": "IsShared", "state": "committed"},
+            {"idx": 6, "term": "b7..15", "cmd": "000000000", "state": "normal"}
+          ]
+        }
+      ],
+      "callout": "RepTag: 0=Seq, 1=Cons, 2=External, 3=Sliced, 5=Thin；bit0=1 即 Indirect（Cons/Sliced/Thin）"
+    },
+    {
+      "label": "(b) 五种形态对象体（kTaggedSize=8 B）：共享 16 B String 头（map 8B + raw_hash_field 4B + length 4B）",
+      "replicas": [
+        {
+          "label": "SeqOneByte",
+          "role": "16+N B",
+          "icon": "server",
+          "tone": "blue",
+          "commit_idx": 4,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "map(8B)", "state": "committed"},
+            {"idx": 2, "term": 8, "cmd": "hash(4B)", "state": "committed"},
+            {"idx": 3, "term": 12, "cmd": "len(4B)", "state": "committed"},
+            {"idx": 4, "term": 16, "cmd": "uint8[N]", "state": "committed"}
+          ]
+        },
+        {
+          "label": "Cons / Sliced",
+          "role": "32 B 固定",
+          "icon": "bolt",
+          "tone": "amber",
+          "commit_idx": 5,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "map(8B)", "state": "committed"},
+            {"idx": 2, "term": 8, "cmd": "hash(4B)", "state": "committed"},
+            {"idx": 3, "term": 12, "cmd": "len(4B)", "state": "committed"},
+            {"idx": 4, "term": 16, "cmd": "first/parent", "state": "conflict"},
+            {"idx": 5, "term": 24, "cmd": "second/off", "state": "conflict"}
+          ]
+        },
+        {
+          "label": "Thin / Ext",
+          "role": "24B / 32B",
+          "icon": "server",
+          "tone": "purple",
+          "commit_idx": 5,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "map(8B)", "state": "committed"},
+            {"idx": 2, "term": 8, "cmd": "hash(4B)", "state": "committed"},
+            {"idx": 3, "term": 12, "cmd": "len(4B)", "state": "committed"},
+            {"idx": 4, "term": 16, "cmd": "actual/res", "state": "committed"},
+            {"idx": 5, "term": 24, "cmd": "res_data*", "state": "ghost"}
+          ]
+        }
+      ],
+      "callout": "压缩指针构建（kTaggedSize=4 B）下头部缩至 12 B，Cons/Sliced=20 B，Thin=16 B；64 位单串上限 536,870,888 字符"
+    }
+  ],
+  "note": "来源：deps/v8/src/objects/instance-type.h、string.tq、v8-primitive.h 与 calc/04.py。"
+}

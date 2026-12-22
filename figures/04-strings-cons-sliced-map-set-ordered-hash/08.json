@@ -1,0 +1,47 @@
+{
+  "type": "evolution_chain",
+  "title": "弱集合从不动点迭代十轮退守线性键值反查表",
+  "subtitle": "WeakMap / WeakSet（EphemeronHashTable）在 Orinoco Mark-Compact 标记阶段的四步收敛",
+  "badge": "GC 追踪",
+  "width": 1280,
+  "cols": 4,
+  "steps": [
+    {
+      "era": "Step 1",
+      "title": "常规三色标记",
+      "problem": "Ephemeron 要求表与键双活才标值",
+      "breakthrough": "扫到表时不标键，暂存未决 (k, v) 队列",
+      "new_pain": "值可能引用下一把 WeakMap 键，单趟难收敛",
+      "tone": "blue"
+    },
+    {
+      "era": "Step 2",
+      "title": "不动点迭代",
+      "problem": "需把键活 -> 值活 -> 下游键活追完",
+      "breakthrough": "Fixpoint 循环逐轮检查已标活键并推值入栈",
+      "new_pain": "深度 K 链退化为 O(K^2)（K=1万达 5000 万次）",
+      "tone": "amber"
+    },
+    {
+      "era": "Step 3",
+      "title": "十轮上限切换",
+      "problem": "防止深链 WeakMap 引发灾难性 STW 停顿",
+      "breakthrough": "iterations >= 10 后立即切换线性反查算法",
+      "new_pain": "需在主线程停并行标记并建临时键值索引",
+      "tone": "purple"
+    },
+    {
+      "era": "Step 4",
+      "title": "线性反查与清洞",
+      "problem": "快速收尾剩余未决键并回收死亡条目",
+      "breakthrough": "建 key_to_values_，每标一对象 O(1) 触发值",
+      "new_pain": "未标活的键连同其值在弱清理阶段一并置空洞",
+      "tone": "green"
+    }
+  ],
+  "sticky_notes": [
+    {"title": "键类型约束", "text": "仅 JSReceiver 与非全局注册 Symbol 可作弱键；原始字符串/数字因无唯一对象身份被拒绝。", "tone": "amber"},
+    {"title": "EphemeronHashTable", "text": "开放定址 2 槽/项并开启 kDoHashSpreading，大表下扩散 21 位对象身份哈希避免聚集。", "tone": "blue"}
+  ],
+  "note": "来源：deps/v8/src/heap/mark-compact.cc、flags/flag-definitions.h、objects/hash-table.h 与 calc/04.py。"
+}

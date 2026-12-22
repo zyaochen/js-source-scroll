@@ -1,0 +1,63 @@
+{
+  "type": "log_tape",
+  "title": "三十二位哈希字段兼顾常规哈希、数组索引与转发槽",
+  "subtitle": "Name::raw_hash_field 低两位 HashFieldType 四态复用与 Node.js v26.15.1 加盐索引保护",
+  "badge": "哈希位编码",
+  "width": 1200,
+  "panels": [
+    {
+      "label": "(a) HashFieldType[0..1] 四种编码状态：bit 0 = kHashNotComputedMask（为 1 表示不可直接当哈希用）",
+      "replicas": [
+        {
+          "label": "kEmpty (11)",
+          "role": "未计算",
+          "icon": "clock",
+          "tone": "slate",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": "b0..1", "cmd": "0b11", "state": "ghost"},
+            {"idx": 2, "term": "b2..31", "cmd": "全 0（延迟算）", "state": "ghost"}
+          ]
+        },
+        {
+          "label": "kHash (10)",
+          "role": "常规串",
+          "icon": "bolt",
+          "tone": "blue",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": "b0..1", "cmd": "0b10", "state": "committed"},
+            {"idx": 2, "term": "b2..31", "cmd": "30b rapidhash", "state": "committed"}
+          ]
+        },
+        {
+          "label": "kIntIdx (00)",
+          "role": "数组索引",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": "b0..1", "cmd": "0b00", "state": "committed"},
+            {"idx": 2, "term": "b2..25", "cmd": "24b 索引/加盐", "state": "committed"},
+            {"idx": 3, "term": "b26..31", "cmd": "6b 长度<=7", "state": "committed"}
+          ]
+        },
+        {
+          "label": "kFwdIdx (01)",
+          "role": "共享转发",
+          "icon": "server",
+          "tone": "purple",
+          "commit_idx": 4,
+          "entries": [
+            {"idx": 1, "term": "b0..1", "cmd": "0b01", "state": "conflict"},
+            {"idx": 2, "term": "b2", "cmd": "IsIntern", "state": "conflict"},
+            {"idx": 3, "term": "b3", "cmd": "IsExt", "state": "conflict"},
+            {"idx": 4, "term": "b4..31", "cmd": "28b 转发表下标", "state": "conflict"}
+          ]
+        }
+      ],
+      "callout": "长度 <= 7（0..9,999,999 < 2^24）缓存数组索引；长度 > 16,383 走 GetTrivialHash 直接返回长度值"
+    }
+  ],
+  "note": "来源：deps/v8/src/objects/name.h、string-hasher-inl.h、hash-seed.cc 与 tools/v8_gypfiles/features.gypi。"
+}
