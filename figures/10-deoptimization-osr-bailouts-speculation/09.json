@@ -1,0 +1,118 @@
+{
+  "type": "decision_tree",
+  "title": "线上怀疑发生去优化风暴或 OSR 退化时的排障决策树",
+  "subtitle": "先用 --trace-deopt 与 --trace-osr 区分 Eager/Lazy，再按具体 DeoptimizeReason 精准止血",
+  "badge": "排障路由",
+  "width": 1180,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "trace-deopt 是否高频刷屏同一函数？",
+      "detail": "关注 kind 与 reason 字段"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "kind 是 eager 还是 lazy？",
+      "detail": "deopt-eager vs deopt-lazy"
+    },
+    {
+      "id": "q3",
+      "kind": "question",
+      "label": "eager 原因属于数值还是对象形状？",
+      "detail": "NotInt32/MinusZero vs WrongMap"
+    },
+    {
+      "id": "r1",
+      "kind": "recommend",
+      "label": "稳住数值类型与位运算路径",
+      "detail": "参照 pbf#155 改整数位运算，消除 -0 / 浮点混合",
+      "tone": "green"
+    },
+    {
+      "id": "r2",
+      "kind": "recommend",
+      "label": "收敛对象构造形状与单态字段",
+      "detail": "固定初始化顺序，禁 delete，避免传 undefined/多态对象",
+      "tone": "green"
+    },
+    {
+      "id": "r3",
+      "kind": "recommend",
+      "label": "隔离原型链与全局常量修改",
+      "detail": "排查启动后动态改 prototype / PropertyCell 引发级联 Lazy Deopt",
+      "tone": "blue"
+    },
+    {
+      "id": "q4",
+      "kind": "question",
+      "label": "长循环是否迟迟未进顶层机器码？",
+      "detail": "用 --trace-osr 检查 osr_urgency 与 bytecode_length"
+    },
+    {
+      "id": "r4",
+      "kind": "recommend",
+      "label": "拆分巨型函数使其低于优化字节码上限",
+      "detail": "把内层热循环抽成独立小函数，避免撞 max_optimized_bytecode_size",
+      "tone": "amber"
+    },
+    {
+      "id": "r5",
+      "kind": "antipattern",
+      "label": "切忌盲关并发编译或全局禁用优化",
+      "detail": "优先定位根因反馈槽，而非用 --no-opt 拖垮全进程吞吐",
+      "tone": "red"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "是（高频去优化）",
+      "tone": "red"
+    },
+    {
+      "from": "q1",
+      "to": "q4",
+      "label": "否（吞吐持续偏低）",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "q3",
+      "label": "deopt-eager",
+      "tone": "amber"
+    },
+    {
+      "from": "q2",
+      "to": "r3",
+      "label": "deopt-lazy",
+      "tone": "blue"
+    },
+    {
+      "from": "q3",
+      "to": "r1",
+      "label": "NotInt32 / Overflow / MinusZero",
+      "tone": "green"
+    },
+    {
+      "from": "q3",
+      "to": "r2",
+      "label": "WrongMap / Hole / WrongCallTarget",
+      "tone": "green"
+    },
+    {
+      "from": "q4",
+      "to": "r4",
+      "label": "函数超大或循环深嵌套",
+      "tone": "amber"
+    },
+    {
+      "from": "q4",
+      "to": "r5",
+      "label": "已进入优化但外部 IO/GC 瓶颈",
+      "tone": "red"
+    }
+  ]
+}

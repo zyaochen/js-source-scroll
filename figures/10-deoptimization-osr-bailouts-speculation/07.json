@@ -1,0 +1,98 @@
+{
+  "type": "spacetime",
+  "title": "CVE-2026-6307 复盘：FrameState 忽略 Wasm 签名致 Lazy Deopt 类型混淆",
+  "subtitle": "Chrome 146 实测漏洞（147.0.7727.101 修复）：GVN 误合并 i64 与 externref 返回快照",
+  "badge": "公开安全事故",
+  "width": 1180,
+  "nodes": [
+    {
+      "id": "gvn",
+      "label": "TurboFan GVN",
+      "role": "FrameState 合并",
+      "tone": "blue"
+    },
+    {
+      "id": "wasm",
+      "label": "内联 Wasm 调用",
+      "role": "返回 i64 原始值",
+      "tone": "amber"
+    },
+    {
+      "id": "cb",
+      "label": "JS 回调破坏原型",
+      "role": "触发 Lazy Deopt",
+      "tone": "red"
+    },
+    {
+      "id": "mat",
+      "label": "Deoptimizer 物化",
+      "role": "按 externref 解读",
+      "tone": "red"
+    }
+  ],
+  "events": [
+    {
+      "node": "gvn",
+      "t": 1,
+      "kind": "warn",
+      "label": "operator== 漏比 Wasm signature_",
+      "tone": "blue"
+    },
+    {
+      "node": "wasm",
+      "t": 2,
+      "kind": "msg",
+      "label": "执行返回 64 位整数 i64",
+      "tone": "amber"
+    },
+    {
+      "node": "cb",
+      "t": 3,
+      "kind": "msg",
+      "label": "改写依赖置位代码失效",
+      "tone": "red"
+    },
+    {
+      "node": "mat",
+      "t": 4,
+      "kind": "end",
+      "label": "把裸 i64 当 tagged externref 塞回栈",
+      "tone": "red"
+    }
+  ],
+  "messages": [
+    {
+      "from": "gvn",
+      "to": "wasm",
+      "t1": 1,
+      "t2": 2,
+      "label": "两分支共用错误 FrameState",
+      "tone": "blue"
+    },
+    {
+      "from": "wasm",
+      "to": "cb",
+      "t1": 2,
+      "t2": 3,
+      "label": "Wasm 回调进入 JS",
+      "tone": "amber"
+    },
+    {
+      "from": "cb",
+      "to": "mat",
+      "t1": 3,
+      "t2": 4,
+      "label": "返回命中 Lazy Deopt 跳板",
+      "tone": "red"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "mat",
+      "t": 4,
+      "text": "获得未压缩 64 位 addrof / fakeobj，直接绕过 V8 沙箱边界",
+      "side": "right",
+      "tone": "red"
+    }
+  ]
+}

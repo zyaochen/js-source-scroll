@@ -1,0 +1,43 @@
+{
+  "type": "evolution_chain",
+  "title": "V8 去优化机制三代演进：急切摘链到延迟摘链与分层防循环",
+  "subtitle": "从 Crankshaft 硬计数禁用，到 Lazy Unlinking 减负 GC，再到 V8 14.6 四级精准反馈回写",
+  "badge": "演进脉络",
+  "width": 1180,
+  "steps": [
+    {
+      "era": "Crankshaft 时代（2011–2016）",
+      "title": "急切摘链 + 全局计数禁用",
+      "problem": "Full-codegen 切优化码后，依赖失效需全表扫 NativeContext 摘链",
+      "breakthrough": "支持热函数类型猜测与 Eager/Lazy 栈帧回退",
+      "new_pain": "OptimizedCodeList 拖慢 GC；粗粒度 deopt 计数易误伤",
+      "tone": "slate"
+    },
+    {
+      "era": "Ignition + TurboFan（2017–2022）",
+      "title": "Lazy Unlinking 卸掉 GC 重担",
+      "problem": "旧表追踪全部优化代码，GC 期间遍历摘链消耗可观 CPU",
+      "breakthrough": "仅在 Code 头置位 marked_for_deoptimization，下次调用再摘链",
+      "new_pain": "短命热循环难等 TurboFan，OSR 启动慢且回退跨度大",
+      "tone": "blue"
+    },
+    {
+      "era": "V8 14.6（Node.js v26.15.1）",
+      "title": "Maglev 协同 OSR + 精准反馈治理",
+      "problem": "四级分层并存，需区分 OSR 换帧退出与真实假设违背",
+      "breakthrough": "was_once_deoptimized 标位 + DoUpdateFeedback 回写 + OSR 无失效退帧",
+      "new_pain": "JS↔Wasm 混合 FrameState 合并引入新安全审查面（如 CVE-2026-6307）",
+      "tone": "green"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "text": "76 种 Eager + 17 种 Lazy = 93 种精细原因",
+      "tone": "amber"
+    },
+    {
+      "text": "OSR 退出不作废优化码：IsDeoptimizationWithoutCodeInvalidation",
+      "tone": "blue"
+    }
+  ]
+}

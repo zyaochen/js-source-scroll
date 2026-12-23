@@ -1,0 +1,113 @@
+{
+  "type": "spacetime",
+  "title": "Lazy Deoptimization 跨调用栈时序：原型变更如何触发回栈补丁",
+  "subtitle": "DependentCode::DeoptimizeDependencyGroups -> ActivationsFinder 改写返回地址",
+  "badge": "执行时序",
+  "width": 1180,
+  "nodes": [
+    {
+      "id": "opt",
+      "label": "优化帧 outer()",
+      "role": "依赖 PrototypeCheck",
+      "tone": "green"
+    },
+    {
+      "id": "sub",
+      "label": "子调用 mutate()",
+      "role": "修改原型链/PropertyCell",
+      "tone": "amber"
+    },
+    {
+      "id": "dep",
+      "label": "DependentCode",
+      "role": "依赖分组位图",
+      "tone": "blue"
+    },
+    {
+      "id": "deopt",
+      "label": "Deoptimizer",
+      "role": "ActivationsFinder",
+      "tone": "red"
+    }
+  ],
+  "events": [
+    {
+      "node": "opt",
+      "t": 1,
+      "kind": "start",
+      "label": "热执行中（假设原型不变）",
+      "tone": "green"
+    },
+    {
+      "node": "sub",
+      "t": 2,
+      "kind": "msg",
+      "label": "Object.prototype.x = 1",
+      "tone": "amber"
+    },
+    {
+      "node": "dep",
+      "t": 3,
+      "kind": "msg",
+      "label": "置位 marked_for_deopt",
+      "tone": "blue"
+    },
+    {
+      "node": "deopt",
+      "t": 4,
+      "kind": "warn",
+      "label": "扫栈改写 outer() 返回地址",
+      "tone": "red"
+    },
+    {
+      "node": "opt",
+      "t": 5,
+      "kind": "end",
+      "label": "子返回落入 Lazy 跳板",
+      "tone": "red"
+    }
+  ],
+  "messages": [
+    {
+      "from": "opt",
+      "to": "sub",
+      "t1": 1,
+      "t2": 2,
+      "label": "常规调用压栈",
+      "tone": "green"
+    },
+    {
+      "from": "sub",
+      "to": "dep",
+      "t1": 2,
+      "t2": 3,
+      "label": "DeoptimizeDependencyGroups",
+      "tone": "amber"
+    },
+    {
+      "from": "dep",
+      "to": "deopt",
+      "t1": 3,
+      "t2": 4,
+      "label": "DeoptimizeMarkedCode",
+      "tone": "blue"
+    },
+    {
+      "from": "sub",
+      "to": "opt",
+      "t1": 4,
+      "t2": 5,
+      "label": "RET 命中改写后的跳板 PC",
+      "tone": "red"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "deopt",
+      "t": 4,
+      "text": "查 SafepointTable 确认合法回栈点，绝不中途撕毁子栈",
+      "side": "right",
+      "tone": "red"
+    }
+  ]
+}

@@ -1,0 +1,113 @@
+{
+  "type": "spacetime",
+  "title": "OSR 热循环热替换路径：从 Ignition JumpLoop 跃升至 Maglev 与 TurboFan",
+  "subtitle": "对照 tiering-manager.cc 与 feedback-vector.h：kMaxOsrUrgency=6、100 vs 800 预算门槛",
+  "badge": "OSR 调度",
+  "width": 1180,
+  "nodes": [
+    {
+      "id": "loop",
+      "label": "Ignition JumpLoop",
+      "role": "循环回边计数",
+      "tone": "slate"
+    },
+    {
+      "id": "tm",
+      "label": "TieringManager",
+      "role": "osr_urgency 0..6",
+      "tone": "blue"
+    },
+    {
+      "id": "mag",
+      "label": "Maglev OSR",
+      "role": "门槛 100 * len",
+      "tone": "amber"
+    },
+    {
+      "id": "tf",
+      "label": "TurboFan OSR",
+      "role": "门槛 800 * len",
+      "tone": "green"
+    }
+  ],
+  "events": [
+    {
+      "node": "loop",
+      "t": 1,
+      "kind": "start",
+      "label": "长循环耗尽中断预算",
+      "tone": "slate"
+    },
+    {
+      "node": "tm",
+      "t": 2,
+      "kind": "msg",
+      "label": "TryIncrementOsrUrgency",
+      "tone": "blue"
+    },
+    {
+      "node": "mag",
+      "t": 3,
+      "kind": "msg",
+      "label": "并发编译并缓存进 JumpLoop 槽",
+      "tone": "amber"
+    },
+    {
+      "node": "loop",
+      "t": 4,
+      "kind": "msg",
+      "label": "下一次回边原地切入 Maglev 帧",
+      "tone": "amber"
+    },
+    {
+      "node": "tf",
+      "t": 5,
+      "kind": "end",
+      "label": "PrepareForOSR 退帧再进 TurboFan",
+      "tone": "green"
+    }
+  ],
+  "messages": [
+    {
+      "from": "loop",
+      "to": "tm",
+      "t1": 1,
+      "t2": 2,
+      "label": "loop_depth < osr_urgency",
+      "tone": "slate"
+    },
+    {
+      "from": "tm",
+      "to": "mag",
+      "t1": 2,
+      "t2": 3,
+      "label": "concurrent_osr 后台编译",
+      "tone": "blue"
+    },
+    {
+      "from": "mag",
+      "to": "loop",
+      "t1": 3,
+      "t2": 4,
+      "label": "SetOptimizedOsrCode",
+      "tone": "amber"
+    },
+    {
+      "from": "mag",
+      "to": "tf",
+      "t1": 4,
+      "t2": 5,
+      "label": "osr_from_maglev (0.8x 缩放)",
+      "tone": "green"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "tf",
+      "t": 5,
+      "text": "Maglev 升 TurboFan OSR 先无失效退回标准帧布局，保留旧码",
+      "side": "right",
+      "tone": "green"
+    }
+  ]
+}

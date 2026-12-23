@@ -1,0 +1,122 @@
+{
+  "type": "state_machine",
+  "title": "V8 14.6 优化代码生命周期：Eager、Lazy 与 OSR 无失效退帧",
+  "subtitle": "对照 deoptimizer.cc 与 dependent-code.cc：两种退出路径与代码失效边界",
+  "badge": "状态机",
+  "width": 1180,
+  "row_height": 150,
+  "states": [
+    {
+      "id": "ign",
+      "label": "Ignition 字节码",
+      "sub": "收集 FeedbackVector",
+      "row": 0,
+      "col": 0,
+      "tone": "slate"
+    },
+    {
+      "id": "opt",
+      "label": "Maglev / TurboFan",
+      "sub": "活跃优化机器码",
+      "row": 0,
+      "col": 1,
+      "tone": "green"
+    },
+    {
+      "id": "eager",
+      "label": "Eager Deopt 跳板",
+      "sub": "4 B Exit Stub 当场触发",
+      "row": 0,
+      "col": 2,
+      "tone": "amber"
+    },
+    {
+      "id": "marked",
+      "label": "已标失效代码",
+      "sub": "marked_for_deoptimization",
+      "row": 1,
+      "col": 1,
+      "tone": "red"
+    },
+    {
+      "id": "lazy",
+      "label": "Lazy Deopt 回栈拦截",
+      "sub": "返还时改写返回地址",
+      "row": 1,
+      "col": 2,
+      "tone": "red"
+    },
+    {
+      "id": "osr_exit",
+      "label": "OSR 换帧过渡",
+      "sub": "PrepareForOSR / OSREarlyExit",
+      "row": 1,
+      "col": 0,
+      "tone": "blue"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "ign",
+      "to": "opt",
+      "label": "分层升级 / OSR 入帧",
+      "tone": "green",
+      "curve": -16
+    },
+    {
+      "from": "opt",
+      "to": "eager",
+      "label": "CheckMaps / CheckSmi 失败",
+      "tone": "amber",
+      "curve": -14
+    },
+    {
+      "from": "opt",
+      "to": "marked",
+      "label": "DependentCode 依赖失效",
+      "tone": "red",
+      "curve": 0
+    },
+    {
+      "from": "marked",
+      "to": "lazy",
+      "label": "ActivationsFinder 补丁活跃栈帧",
+      "tone": "red",
+      "curve": 0
+    },
+    {
+      "from": "eager",
+      "to": "ign",
+      "label": "重建帧 + DoUpdateFeedback",
+      "tone": "amber",
+      "curve": 28
+    },
+    {
+      "from": "lazy",
+      "to": "ign",
+      "label": "子调用返回后切回解释器",
+      "tone": "red",
+      "curve": 36
+    },
+    {
+      "from": "opt",
+      "to": "osr_exit",
+      "label": "Maglev OSR 升 TurboFan",
+      "tone": "blue",
+      "curve": 0
+    },
+    {
+      "from": "osr_exit",
+      "to": "ign",
+      "label": "保留优化码不置失效",
+      "tone": "blue",
+      "curve": 0
+    }
+  ],
+  "guards_title": "源码防线（deoptimize-reason.h & deoptimizer.cc）",
+  "guards": [
+    "kMaxNumberOfEntries = 16,384（单 Code 跳板表上限 64 KiB）",
+    "was_once_deoptimized 置位后禁用高风险循环外提猜测",
+    "kStackLimitSlackForDeoptimizationInBytes = 256 B 预留退帧栈裕量"
+  ]
+}

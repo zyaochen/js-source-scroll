@@ -1,0 +1,42 @@
+{
+  "type": "matrix_diff",
+  "title": "【示意】10 万 req/s 热服务：稳态优化对比去优化风暴 CPU 与尾延迟",
+  "subtitle": "对照 mapbox/pbf#155 真实现象构建可复算模型，详细公式见 calc/10.py",
+  "badge": "算例对照",
+  "width": 1180,
+  "name_col_width": 200,
+  "name_col_title": "运行状态",
+  "columns": [
+    "单次执行耗时",
+    "解释器退化占比",
+    "后台重编译开销",
+    "单核总 CPU 占比"
+  ],
+  "rows": [
+    {
+      "name": "稳态单态优化",
+      "subtitle": "TurboFan 稳定运行",
+      "badge": "基线",
+      "tone": "green",
+      "cells": [
+        "1.2 us/req",
+        "0%（无 Eager 退出）",
+        "0.0%（一次编译复用）",
+        "12.0%（基准 1.0x）"
+      ]
+    },
+    {
+      "name": "去优化风暴态",
+      "subtitle": "类型抖动反复退帧",
+      "badge": "CPU 飙升 6.2x",
+      "tone": "red",
+      "cells": [
+        "均 4.44 us（单次退帧尖峰 45 us）",
+        "30% 落入 Ignition（12 us）",
+        "200 次/s * 1.5 ms = 30.0%",
+        "74.4%（执行 44.4% + 重编译 30.0%）"
+      ]
+    }
+  ],
+  "note": "注：以上 10 万 req/s 模型为示意算例（calc/10.py）；真实生产参照见 mapbox/pbf#155（Node 26 2.4 ms -> 0.8 ms，Chromium 159 22 ms -> 1.9 ms）。"
+}

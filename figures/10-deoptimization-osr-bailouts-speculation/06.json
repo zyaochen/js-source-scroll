@@ -1,0 +1,66 @@
+{
+  "type": "matrix_diff",
+  "title": "Deoptimization 防死循环四道防线：现代 V8 14.6 与旧版计数法对照",
+  "subtitle": "V8 14.6 以反馈更新、单次去优化标位、延迟策略与终态 Bailout 协同止血",
+  "badge": "机制对照",
+  "width": 1180,
+  "name_col_width": 200,
+  "name_col_title": "防线维度",
+  "columns": [
+    "源码载体",
+    "触发条件",
+    "对下次编译的影响",
+    "边界与盲区"
+  ],
+  "rows": [
+    {
+      "name": "反馈槽主动回写",
+      "subtitle": "DoUpdateFeedback",
+      "badge": "第一道",
+      "tone": "green",
+      "cells": [
+        "translated-state.cc:2879",
+        "Eager Deopt 携带失配原因",
+        "拓宽对应 IC/算术反馈槽，下轮不再盲猜",
+        "若算术表达式无法拓宽（如除负二），仍可能循环"
+      ]
+    },
+    {
+      "name": "曾经去优化标位",
+      "subtitle": "was_once_deoptimized",
+      "badge": "第二道",
+      "tone": "blue",
+      "cells": [
+        "feedback-vector.h:380",
+        "任意使代码失效的去优化",
+        "关闭循环外提检查等易引发去优化死循环的激进猜测",
+        "粒度为函数级而非单循环级（源码 TODO 注明）"
+      ]
+    },
+    {
+      "name": "PGO 延缓分层策略",
+      "subtitle": "kDelayMaglev",
+      "badge": "第三道",
+      "tone": "amber",
+      "cells": [
+        "deoptimizer.cc:1799-1806",
+        "Maglev 代码过早去优化",
+        "置 CachedTieringDecision::kDelayMaglev 延长预热",
+        "重置预算后若输入持续抖动仍会重入编译"
+      ]
+    },
+    {
+      "name": "终态 Bailout 熔断",
+      "subtitle": "DisableOptimization",
+      "badge": "兜底熔断",
+      "tone": "red",
+      "cells": [
+        "bailout-reason.h:132-146",
+        "函数过大 / 图构建失败 / 参数超限",
+        "写 SharedFunctionInfo 永久停用优化",
+        "仅拦截编译期不可优化函数，不替运行期乱传型兜底"
+      ]
+    }
+  ],
+  "note": "注：旧版文档常提 kMaxDeoptCount 固定计数禁用；在 V8 14.6（Node.js v26.15.1）中已由上述四层反馈自适应防线取代。"
+}

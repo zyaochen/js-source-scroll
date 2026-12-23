@@ -1,0 +1,103 @@
+{
+  "type": "log_tape",
+  "title": "栈帧翻译全景：从单个优化帧展开为多个 Ignition 内联解释帧",
+  "subtitle": "Deoptimizer::DoComputeOutputFrames + TranslatedState 按 ObjectState 蓝图物化虚拟对象",
+  "badge": "内存与栈布局",
+  "width": 1180,
+  "panels": [
+    {
+      "label": "去优化前：单个 TurboFan 优化帧（内联 f -> g -> h）",
+      "replicas": [
+        {
+          "label": "CPU 寄存器 + 优化栈帧",
+          "role": "单帧紧凑布局",
+          "tone": "green",
+          "entries": [
+            {
+              "idx": "Reg",
+              "term": "rax/xmm0",
+              "cmd": "标量替换 x, y（无堆对象）",
+              "state": "committed"
+            },
+            {
+              "idx": "Spill",
+              "term": "[fp-16]",
+              "cmd": "内联 g() 局部变量",
+              "state": "committed"
+            },
+            {
+              "idx": "Stub",
+              "term": "4 B Exit",
+              "cmd": "deopt_exit_index 查表",
+              "state": "leader"
+            }
+          ]
+        }
+      ],
+      "callout": "此时禁止 GC（DisallowGarbageCollection）"
+    },
+    {
+      "label": "翻译与按需物化后：展开为 3 层标准 Ignition 解释器栈帧",
+      "replicas": [
+        {
+          "label": "外层 f() 解释帧",
+          "role": "BytecodeOffset #1",
+          "tone": "blue",
+          "entries": [
+            {
+              "idx": "PC",
+              "term": "Interp",
+              "cmd": "调用 g 字节码位",
+              "state": "committed"
+            },
+            {
+              "idx": "r0",
+              "term": "HeapObj",
+              "cmd": "ObjectState 物化",
+              "state": "committed"
+            }
+          ]
+        },
+        {
+          "label": "中层 g() 解释帧",
+          "role": "BytecodeOffset #2",
+          "tone": "blue",
+          "entries": [
+            {
+              "idx": "PC",
+              "term": "Interp",
+              "cmd": "调用 h 字节码位",
+              "state": "committed"
+            },
+            {
+              "idx": "r0",
+              "term": "Smi/Val",
+              "cmd": "Spill 还原局部值",
+              "state": "committed"
+            }
+          ]
+        },
+        {
+          "label": "内层 h() 解释帧",
+          "role": "触发点继续执行",
+          "tone": "amber",
+          "entries": [
+            {
+              "idx": "PC",
+              "term": "Interp",
+              "cmd": "失配字节码重跑",
+              "state": "leader"
+            },
+            {
+              "idx": "Acc",
+              "term": "Live",
+              "cmd": "恢复 Acc 写反馈",
+              "state": "committed"
+            }
+          ]
+        }
+      ],
+      "callout": "物化在退出无 GC 区后经 MaterializedObjectStore 完成"
+    }
+  ]
+}
