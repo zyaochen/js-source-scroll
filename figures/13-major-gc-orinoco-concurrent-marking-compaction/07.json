@@ -1,0 +1,98 @@
+{
+  "type": "spacetime",
+  "title": "经典 OOM 死亡螺旋：95% 高水位连续 4 次低效 Mark-Compact 崩溃链",
+  "subtitle": "对照 heap.cc:3670-3690 与 nodejs/node#37150：堆满无垃圾可收时 CPU 跑满 100% 后骤然退出",
+  "badge": "公开故障链路",
+  "width": 1180,
+  "nodes": [
+    {
+      "id": "leak",
+      "label": "内存泄漏 / 大缓存",
+      "role": "活对象逼近上限",
+      "tone": "amber"
+    },
+    {
+      "id": "gc",
+      "label": "MarkCompactCollector",
+      "role": "连续全堆整理",
+      "tone": "red"
+    },
+    {
+      "id": "chk",
+      "label": "CheckIneffectiveGC",
+      "role": "计数 1 -> 4",
+      "tone": "blue"
+    },
+    {
+      "id": "die",
+      "label": "FatalProcessOOM",
+      "role": "可选快照 + 退出",
+      "tone": "red"
+    }
+  ],
+  "events": [
+    {
+      "node": "leak",
+      "t": 1,
+      "kind": "start",
+      "label": "老生代存活对象突破上限 95%",
+      "tone": "amber"
+    },
+    {
+      "node": "gc",
+      "t": 2,
+      "kind": "warn",
+      "label": "触发全堆 Mark-Sweep-Compact，几乎收不回空间",
+      "tone": "red"
+    },
+    {
+      "node": "chk",
+      "t": 3,
+      "kind": "warn",
+      "label": "MU 跌破 40%，连续低效计数增至 4",
+      "tone": "blue"
+    },
+    {
+      "node": "die",
+      "t": 4,
+      "kind": "end",
+      "label": "回调无增容 -> 抛 Ineffective mark-compacts",
+      "tone": "red"
+    }
+  ],
+  "messages": [
+    {
+      "from": "leak",
+      "to": "gc",
+      "t1": 1,
+      "t2": 2,
+      "label": "分配失败连续诱发 Major GC",
+      "tone": "amber"
+    },
+    {
+      "from": "gc",
+      "to": "chk",
+      "t1": 2,
+      "t2": 3,
+      "label": "old >= 95% && MU < 40%",
+      "tone": "red"
+    },
+    {
+      "from": "chk",
+      "to": "die",
+      "t1": 3,
+      "t2": 4,
+      "label": "第 4 次熔断（--heap-snapshot-on-oom）",
+      "tone": "blue"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "die",
+      "t": 4,
+      "text": "主动崩溃比永久 100% CPU 假死更有救，允许探针摘流并留取 OOM 快照",
+      "side": "right",
+      "tone": "red"
+    }
+  ]
+}

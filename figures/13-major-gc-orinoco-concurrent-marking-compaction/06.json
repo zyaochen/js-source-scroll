@@ -1,0 +1,92 @@
+{
+  "type": "quorum_ring",
+  "mode": "quorum",
+  "title": "容器内真实内存全景：为何 100% 老生代上限必然先遭 Linux OOMKiller 击杀",
+  "subtitle": "对照 nodejs/node#24225 与 src/node_options.cc:236-284：老生代只是进程 RSS 的一部分",
+  "badge": "容器内存边界",
+  "width": 1180,
+  "body_height": 340,
+  "nodes": [
+    {
+      "id": "old",
+      "label": "V8 OLD_SPACE",
+      "tag": "受 max-old-space 约束",
+      "angle": -90,
+      "tone": "blue"
+    },
+    {
+      "id": "new",
+      "label": "双半空间 + 代码",
+      "tag": "约 200–300 MiB",
+      "angle": 0,
+      "tone": "amber"
+    },
+    {
+      "id": "buf",
+      "label": "堆外 Buffer/C++",
+      "tag": "ArrayBuffer / 插件",
+      "angle": 90,
+      "tone": "red"
+    },
+    {
+      "id": "sys",
+      "label": "cgroup 限额",
+      "tag": "Linux OOMKiller",
+      "angle": 180,
+      "tone": "slate"
+    }
+  ],
+  "groups": [
+    {
+      "label": "V8 内部感知区",
+      "members": [
+        "old",
+        "new"
+      ],
+      "tone": "blue"
+    },
+    {
+      "label": "堆外不可控增量",
+      "members": [
+        "buf",
+        "sys"
+      ],
+      "tone": "red"
+    }
+  ],
+  "edges": [
+    {
+      "from": "old",
+      "to": "sys",
+      "label": "之和超限即 SIGKILL(137)",
+      "tone": "red",
+      "curve": 15
+    },
+    {
+      "from": "buf",
+      "to": "sys",
+      "label": "不计入 old_space_size",
+      "tone": "red",
+      "curve": 15
+    },
+    {
+      "from": "new",
+      "to": "old",
+      "label": "早晋升推高老生代",
+      "tone": "amber",
+      "curve": 15
+    }
+  ],
+  "side_notes": [
+    {
+      "title": "Node v26 新标志",
+      "text": "--max-old-space-size-percentage=70 读取 uv_get_constrained_memory() 自动留出 30% 安全垫。",
+      "tone": "green"
+    },
+    {
+      "title": "UINT64_MAX 坑",
+      "text": "无硬限额 cgroup 可能返回 UINT64_MAX，node_options.cc:269 已显式过滤回退物理内存。",
+      "tone": "amber"
+    }
+  ]
+}

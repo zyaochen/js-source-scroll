@@ -1,0 +1,42 @@
+{
+  "type": "matrix_diff",
+  "title": "【示意】4 GiB Kubernetes 容器：100% 对比 70% 老生代上限的生死分界",
+  "subtitle": "假设双半空间 + 代码/元数据 + 堆外 Buffer 共占 1,094 MiB，完整算式见 calc/13.py",
+  "badge": "算例对照",
+  "width": 1180,
+  "name_col_width": 210,
+  "name_col_title": "容器内存策略",
+  "columns": [
+    "计算出的老生代上限",
+    "V8 95% 熔断触发水位",
+    "叠加堆外 1,094 MiB 峰值",
+    "最终容器命运"
+  ],
+  "rows": [
+    {
+      "name": "错误设 100% 上限",
+      "subtitle": "percentage=100（4,096 MiB）",
+      "badge": "遭 SIGKILL 137",
+      "tone": "red",
+      "cells": [
+        "4,096 MiB",
+        "3,891.2 MiB",
+        "4,985.2 MiB（超限 +889.2 MiB）",
+        "早于 V8 OOM 被 Linux OOMKiller 强杀，无快照"
+      ]
+    },
+    {
+      "name": "推荐设 70% 上限",
+      "subtitle": "percentage=70（2,867 MiB）",
+      "badge": "安全余量 +278 MiB",
+      "tone": "green",
+      "cells": [
+        "2,867 MiB",
+        "2,723.7 MiB",
+        "3,817.7 MiB（余量 +278.3 MiB）",
+        "V8 优雅触发 OOM 熔断，可落盘诊断报告/快照"
+      ]
+    }
+  ],
+  "note": "注：以上 4 GiB 容器与 1,094 MiB 非老生代基线为示意算例（calc/13.py）；实际需按业务 Buffer 峰值实测校准。"
+}

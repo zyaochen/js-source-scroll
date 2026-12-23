@@ -1,0 +1,93 @@
+{
+  "type": "state_machine",
+  "title": "三色标记抽象与并发 Dijkstra 写屏障：阻断「黑指白」漏标漏洞",
+  "subtitle": "对照 heap-write-barrier.h 与 concurrent-marking.cc：白/灰/黑状态迁移与原子松弛写保护",
+  "badge": "三色不变式",
+  "width": 1180,
+  "row_height": 150,
+  "states": [
+    {
+      "id": "white",
+      "label": "白色（未发现）",
+      "sub": "默认状态 / 结束仍白=垃圾",
+      "row": 0,
+      "col": 0,
+      "tone": "slate"
+    },
+    {
+      "id": "grey",
+      "label": "灰色（已标未扫）",
+      "sub": "已入 MarkingWorklist 队列",
+      "row": 0,
+      "col": 1,
+      "tone": "amber"
+    },
+    {
+      "id": "black",
+      "label": "黑色（已标且扫完）",
+      "sub": "所有出边已遍历完毕",
+      "row": 0,
+      "col": 2,
+      "tone": "green"
+    },
+    {
+      "id": "wb",
+      "label": "写屏障拦截",
+      "sub": "黑对象写入白对象指针",
+      "row": 1,
+      "col": 1,
+      "tone": "red"
+    },
+    {
+      "id": "sweep",
+      "label": "并发清扫释放",
+      "sub": "Sweeper 回收白色区域",
+      "row": 1,
+      "col": 0,
+      "tone": "blue"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "white",
+      "to": "grey",
+      "label": "根扫描或父对象发现",
+      "tone": "amber",
+      "curve": -12
+    },
+    {
+      "from": "grey",
+      "to": "black",
+      "label": "弹出队列并扫完子槽",
+      "tone": "green",
+      "curve": -12
+    },
+    {
+      "from": "black",
+      "to": "wb",
+      "label": "JS 并发改写 black.f = white",
+      "tone": "red",
+      "curve": 0
+    },
+    {
+      "from": "wb",
+      "to": "grey",
+      "label": "CAS 白->灰 推回队列",
+      "tone": "red",
+      "curve": 0
+    },
+    {
+      "from": "white",
+      "to": "sweep",
+      "label": "STW 终标结束后仍白",
+      "tone": "blue",
+      "curve": 0
+    }
+  ],
+  "guards_title": "并发标记正确性契约（v8.dev/blog/concurrent-marking）",
+  "guards": [
+    "主线程改对象槽用 atomic_relaxed_write，随后触发 MarkingBarrier",
+    "MarkingBarrier 仅在并发/增量标记激活期开启，稳态零开销",
+    "并发期间新建对象默认标黑（Black Allocation）避免错杀"
+  ]
+}

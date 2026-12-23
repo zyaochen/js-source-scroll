@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "HeapController 动态扩容因子与 4 次低效 GC 熔断门限",
+  "subtitle": "对照 heap-controller.h:20-23 与 heap.cc:3655-3691：目标 Mutator 利用率 97%，跌破 40% 且超 95% 连续 4 次即 OOM",
+  "badge": "控制器阈值",
+  "width": 1180,
+  "name_col_width": 200,
+  "name_col_title": "控制参数",
+  "columns": [
+    "V8 14.6 源码值",
+    "源码位置",
+    "控制行为与触发效果"
+  ],
+  "rows": [
+    {
+      "name": "扩容因子上下界",
+      "subtitle": "kMin / kMaxGrowingFactor",
+      "badge": "1.1x – 4.0x",
+      "tone": "green",
+      "cells": [
+        "1.1 / 1.3(保守) / 4.0",
+        "heap-controller.h:20-22",
+        "GC 后按存活大小乘以因子设定下轮 Major GC 触发线"
+      ]
+    },
+    {
+      "name": "目标业务利用率",
+      "subtitle": "kTargetMutatorUtilization",
+      "badge": "97% MU",
+      "tone": "blue",
+      "cells": [
+        "0.97（允许 GC 约 3%）",
+        "heap-controller.h:23",
+        "按分配速率/标记速率动态平衡吞吐与内存余量"
+      ]
+    },
+    {
+      "name": "低效 GC 大小门限",
+      "subtitle": "ineffective_gc_size_threshold",
+      "badge": ">= 95%",
+      "tone": "amber",
+      "cells": [
+        "0.95（老生代占上限 95%）",
+        "flag-definitions.h:2493",
+        "仅在堆逼近上限 95% 时才开始计入低效 GC 判定"
+      ]
+    },
+    {
+      "name": "低效 GC 熔断次数",
+      "subtitle": "Consecutive & MU < 40%",
+      "badge": "连续 4 次 OOM",
+      "tone": "red",
+      "cells": [
+        "4 次且 MU < 0.40",
+        "heap.cc:3667 / flags:2495",
+        "先调 NearHeapLimitCallback，仍超限则 FatalProcessOutOfMemory"
+      ]
+    }
+  ],
+  "note": "注：以 512 MiB 存活堆为例，1.1x 至 4.0x 因子对应下一轮触发线 563.2 MiB 至 2,048.0 MiB（见 calc/13.py）。"
+}

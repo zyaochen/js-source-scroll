@@ -1,0 +1,113 @@
+{
+  "type": "spacetime",
+  "title": "Orinoco Major GC 完整周期：并发标记、短 STW 终标、并行疏散与并发清扫",
+  "subtitle": "对照 mark-compact.cc 与 concurrent-marking.cc：最多 7 条 Worker 线程分担绝大部分标记与清扫",
+  "badge": "并发回收时序",
+  "width": 1180,
+  "nodes": [
+    {
+      "id": "js",
+      "label": "JS 主线程",
+      "role": "继续执行业务请求",
+      "tone": "green"
+    },
+    {
+      "id": "cm",
+      "label": "并发标记 Worker",
+      "role": "最多 7 线程",
+      "tone": "blue"
+    },
+    {
+      "id": "evac",
+      "label": "并行疏散线程",
+      "role": "压缩高碎片页",
+      "tone": "amber"
+    },
+    {
+      "id": "sw",
+      "label": "并发清扫 Sweeper",
+      "role": "按需重建 FreeList",
+      "tone": "slate"
+    }
+  ],
+  "events": [
+    {
+      "node": "js",
+      "t": 1,
+      "kind": "start",
+      "label": "触达增量触发线，开启写屏障",
+      "tone": "green"
+    },
+    {
+      "node": "cm",
+      "t": 2,
+      "kind": "msg",
+      "label": "与 JS 并发扫描 90%+ 存活对象图",
+      "tone": "blue"
+    },
+    {
+      "node": "js",
+      "t": 3,
+      "kind": "warn",
+      "label": "短 STW：排空残余队列 + 扫描根",
+      "tone": "amber"
+    },
+    {
+      "node": "evac",
+      "t": 4,
+      "kind": "msg",
+      "label": "并行拷贝高碎片页 + 按记忆集改指针",
+      "tone": "amber"
+    },
+    {
+      "node": "sw",
+      "t": 5,
+      "kind": "end",
+      "label": "恢复 JS，后台并发清扫非疏散页",
+      "tone": "slate"
+    }
+  ],
+  "messages": [
+    {
+      "from": "js",
+      "to": "cm",
+      "t1": 1,
+      "t2": 2,
+      "label": "派发根对象至 MarkingWorklist",
+      "tone": "green"
+    },
+    {
+      "from": "cm",
+      "to": "js",
+      "t1": 2,
+      "t2": 3,
+      "label": "队列近空，请求主线程终标收尾",
+      "tone": "blue"
+    },
+    {
+      "from": "js",
+      "to": "evac",
+      "t1": 3,
+      "t2": 4,
+      "label": "筛选高碎片 Evacuation Candidate",
+      "tone": "amber"
+    },
+    {
+      "from": "evac",
+      "to": "sw",
+      "t1": 4,
+      "t2": 5,
+      "label": "移交其余普通页异步清扫",
+      "tone": "slate"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "js",
+      "t": 3,
+      "text": "实测主线程标记停顿直降 65%（移动）至 70%（桌面）",
+      "side": "right",
+      "tone": "green"
+    }
+  ]
+}

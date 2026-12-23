@@ -1,0 +1,53 @@
+{
+  "type": "log_tape",
+  "title": "Remembered Set 精确槽位表：OLD_TO_NEW 与 OLD_TO_OLD 页级分桶结构",
+  "subtitle": "对照 remembered-set.h 与 mark-compact.cc:5430-5669：避免每次 GC 扫描整片数 GiB 老生代",
+  "badge": "记忆集布局",
+  "width": 1180,
+  "panels": [
+    {
+      "label": "每张 256 KiB 老生代页头挂载独立 SlotSet（按桶/位图记录精确偏移）",
+      "replicas": [
+        {
+          "label": "OLD_TO_NEW 记忆集",
+          "role": "服务 Scavenger / Minor GC",
+          "tone": "green",
+          "entries": [
+            {
+              "idx": "Slot#1",
+              "term": "写屏障",
+              "cmd": "老对象指向新对象槽",
+              "state": "leader"
+            },
+            {
+              "idx": "BG",
+              "term": "并发",
+              "cmd": "OLD_TO_NEW_BACKGROUND",
+              "state": "committed"
+            }
+          ]
+        },
+        {
+          "label": "OLD_TO_OLD 记忆集",
+          "role": "服务 Major GC 压缩疏散",
+          "tone": "blue",
+          "entries": [
+            {
+              "idx": "Untyped",
+              "term": "普通槽",
+              "cmd": "指向待疏散老生代页",
+              "state": "committed"
+            },
+            {
+              "idx": "Typed",
+              "term": "代码槽",
+              "cmd": "RelocInfo 机器码内嵌指针",
+              "state": "leader"
+            }
+          ]
+        }
+      ],
+      "callout": "压缩搬迁后只需遍历记忆集中的极少槽位批量更新指针，随后即刻释放 SlotSet"
+    }
+  ]
+}

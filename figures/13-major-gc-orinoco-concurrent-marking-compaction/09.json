@@ -1,0 +1,106 @@
+{
+  "type": "decision_tree",
+  "title": "线上遭遇 Major GC 长停顿、V8 OOM 或容器 Exit 137 时的排障决策树",
+  "subtitle": "先区分 V8 主动抛 Ineffective mark-compacts 与 Linux cgroup 静默 SIGKILL（137），再分流治理",
+  "badge": "排障路由",
+  "width": 1180,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "崩溃日志是 V8 OOM 还是容器 Exit 137？",
+      "detail": "查 stderr 与 dmesg / Pod OOMKilled"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "V8 OOM 前 heapUsed 是否呈锯齿缓慢爬升？",
+      "detail": "区分真内存泄漏与并发突发尖峰"
+    },
+    {
+      "id": "r1",
+      "kind": "recommend",
+      "label": "抓取双点 Heap Snapshot 差值定位泄漏保持链",
+      "detail": "或启用 --heap-snapshot-on-oom（注意落盘磁盘与临时内存）",
+      "tone": "green"
+    },
+    {
+      "id": "r2",
+      "kind": "recommend",
+      "label": "排查堆外 Buffer/C++ 分配并调低老生代占比",
+      "detail": "用 --max-old-space-size-percentage=65~75 留足堆外与半空间缓冲",
+      "tone": "amber"
+    },
+    {
+      "id": "q3",
+      "kind": "question",
+      "label": "服务未崩但每隔几分钟出现数十 ms 卡顿？",
+      "detail": "开 --trace-gc 检查 Mark-Compact 频次与疏散耗时"
+    },
+    {
+      "id": "r3",
+      "kind": "recommend",
+      "label": "核查早晋升与老生代碎片化，扩容半空间或限流缓存",
+      "detail": "切勿滥用 --compact-on-every-full-gc；确保并发标记未被单核限制",
+      "tone": "blue"
+    },
+    {
+      "id": "r4",
+      "kind": "recommend",
+      "label": "合理扩容容器规格并匹配 percentage 上限",
+      "detail": "突发合规大对象峰值超过当前堆容，需横向分片或升配",
+      "tone": "green"
+    },
+    {
+      "id": "r5",
+      "kind": "antipattern",
+      "label": "切忌只调大 --max-old-space-size 掩盖持续泄漏",
+      "detail": "只会把崩溃推迟几小时并让每次 Major GC 停顿更长",
+      "tone": "red"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "V8 Ineffective mark-compacts",
+      "tone": "amber"
+    },
+    {
+      "from": "q1",
+      "to": "r2",
+      "label": "Linux OOMKiller (Exit 137)",
+      "tone": "red"
+    },
+    {
+      "from": "q1",
+      "to": "q3",
+      "label": "未崩溃，仅周期长停顿",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "r1",
+      "label": "阶梯爬升（疑似泄漏）",
+      "tone": "green"
+    },
+    {
+      "from": "q2",
+      "to": "r4",
+      "label": "稳态偏高或合法尖峰",
+      "tone": "blue"
+    },
+    {
+      "from": "q3",
+      "to": "r3",
+      "label": "Major GC 频繁或疏散耗时高",
+      "tone": "blue"
+    },
+    {
+      "from": "r1",
+      "to": "r5",
+      "label": "未找保持链盲目翻倍堆限",
+      "tone": "red"
+    }
+  ]
+}

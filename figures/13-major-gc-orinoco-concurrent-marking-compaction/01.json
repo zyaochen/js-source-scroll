@@ -1,0 +1,43 @@
+{
+  "type": "evolution_chain",
+  "title": "V8 老生代 Major GC 三代演进：全停顿标清到 Orinoco 并发化与容器感知",
+  "subtitle": "从数百毫秒主线程 STW，到增量/并发三色标记减停顿 65%–70%，再到 Node.js v26 cgroup 百分比治理",
+  "badge": "演进脉络",
+  "width": 1180,
+  "steps": [
+    {
+      "era": "全停顿时代（2008–2011）",
+      "title": "单线程 STW Mark-Sweep-Compact",
+      "problem": "大堆标记与整理全锁死主线程，单次停顿数百毫秒",
+      "breakthrough": "精确全堆回收与高碎片页压缩整理",
+      "new_pain": "互动网页卡顿与服务端 P99 尾延迟不可控",
+      "tone": "slate"
+    },
+    {
+      "era": "增量与 Orinoco 并发（2012–2023）",
+      "title": "并发三色标记 + 并行疏散 + 并发清扫",
+      "problem": "增量标记仍占主线程大量时间片",
+      "breakthrough": "最多 7 条后台线程并发标（主线程降 65%–70%）+ 写屏障保正确性",
+      "new_pain": "容器 cgroup 内存与堆外 Buffer 共争导致 OOMKill 与 V8 OOM 错位",
+      "tone": "blue"
+    },
+    {
+      "era": "V8 14.6 / Node.js v26.15.1",
+      "title": "动态增长控制器 + cgroup 百分比上限",
+      "problem": "手动算 --max-old-space-size 难随容器规格自适应",
+      "breakthrough": "--max-old-space-size-percentage 读取 cgroup + 4 次低效 GC 熔断",
+      "new_pain": "仍需为双半空间与堆外 Buffer 留足 25%–30% 物理内存安全垫",
+      "tone": "green"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "text": "连续 4 次 >=95% 且 MU<40% 即报 Ineffective mark-compacts",
+      "tone": "red"
+    },
+    {
+      "text": "并发标记把主线程标记时间压低 60%–70%",
+      "tone": "green"
+    }
+  ]
+}
