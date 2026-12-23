@@ -1,0 +1,106 @@
+{
+  "type": "decision_tree",
+  "title": "线上 Node.js 服务年轻代 GC 频繁或早晋升时的排障决策树",
+  "subtitle": "先用 v8.getHeapSpaceStatistics() 与 --trace-gc 看清实际半空间大小、存活率与晋升速率",
+  "badge": "排障路由",
+  "width": 1180,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "trace-gc 显示 Scavenge 高频且老生代快速上涨？",
+      "detail": "观察 new_space space_size 与晋升量"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "容器内 new_space 实际容量是否远小于 16–32 MiB？",
+      "detail": "对照 nodejs/node#55487 动态缩容"
+    },
+    {
+      "id": "r1",
+      "kind": "recommend",
+      "label": "显式调优 --max-semi-space-size（如 32 或 64）",
+      "detail": "确保半空间可容纳至少 1–2 个平均请求周期的短命分配",
+      "tone": "green"
+    },
+    {
+      "id": "q3",
+      "kind": "question",
+      "label": "调大后 Scavenge 单次拷贝停顿是否反而显著变长？",
+      "detail": "说明在途存活对象比例偏高"
+    },
+    {
+      "id": "r2",
+      "kind": "recommend",
+      "label": "排查跨 await 长期滞留对象与大 JSON 切片",
+      "detail": "缩小临时对象生命周期，避免把请求缓存跨异步边界钉在堆上",
+      "tone": "blue"
+    },
+    {
+      "id": "r3",
+      "kind": "recommend",
+      "label": "灰度压测 --minor-ms 评估并发标清收益",
+      "detail": "适合中寿命大年轻代、对 STW 尾延迟敏感且不缺后台核的服务",
+      "tone": "amber"
+    },
+    {
+      "id": "r4",
+      "kind": "recommend",
+      "label": "单对象 >128 KiB 直入 LO_SPACE 需查大缓冲区复用",
+      "detail": "用 --trace-gc 观察 new_lo_space / lo_space 是否频繁触发 Major GC",
+      "tone": "blue"
+    },
+    {
+      "id": "r5",
+      "kind": "antipattern",
+      "label": "切忌在小容器里盲配 --max-semi-space-size=256",
+      "detail": "双半空间会直接吞掉 512+ MiB RSS，极易撞穿容器 cgroup OOMKill",
+      "tone": "red"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "是（高频 Scavenge + 晋升快）",
+      "tone": "red"
+    },
+    {
+      "from": "q1",
+      "to": "r4",
+      "label": "否（直接涨大对象区）",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "r1",
+      "label": "是（缩至 1–8 MiB）",
+      "tone": "green"
+    },
+    {
+      "from": "q2",
+      "to": "q3",
+      "label": "否（已 >=32 MiB）",
+      "tone": "amber"
+    },
+    {
+      "from": "q3",
+      "to": "r2",
+      "label": "存活率高且应用分配可优化",
+      "tone": "blue"
+    },
+    {
+      "from": "q3",
+      "to": "r3",
+      "label": "天然高存活大年轻代负载",
+      "tone": "amber"
+    },
+    {
+      "from": "r1",
+      "to": "r5",
+      "label": "忽视容器内存上限盲目拉高",
+      "tone": "red"
+    }
+  ]
+}

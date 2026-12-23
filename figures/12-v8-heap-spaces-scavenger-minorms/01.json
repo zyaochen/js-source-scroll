@@ -1,0 +1,43 @@
+{
+  "type": "evolution_chain",
+  "title": "V8 年轻代回收三代演进：单核 Scavenger 到并行拷贝与 MinorMS",
+  "subtitle": "从早年 16 MiB 单线程半空间，到 Orinoco 并行疏散（32 MiB 默认上限），再到非移动并发标记清除 MinorMS",
+  "badge": "演进脉络",
+  "width": 1180,
+  "steps": [
+    {
+      "era": "早期 V8（2008–2017）",
+      "title": "单线程 Cheney 半空间拷贝",
+      "problem": "短命对象极多，全堆标记停顿过长",
+      "breakthrough": "按弱分代假说仅拷贝存活对象，单次分配 O(1) 指针递增",
+      "new_pain": "主线程独揽全部拷贝工作，多核 CPU 闲置且白占 50% 半空间",
+      "tone": "slate"
+    },
+    {
+      "era": "Orinoco 并行时代（2018–2023）",
+      "title": "Parallel Scavenger + 工作窃取",
+      "problem": "大吞吐 Web/Node 应用的年轻代存活拷贝拖高主线程停顿",
+      "breakthrough": "主线程与辅助线程并发扫描 Remembered Set、原子 CAS 安装转发指针",
+      "new_pain": "高存活率与保守栈扫描（CSS）下，强制搬迁对象受限",
+      "tone": "blue"
+    },
+    {
+      "era": "V8 14.6（Node.js v26.15.1）",
+      "title": "32 MiB 默认半空间 + MinorMS 可选架构",
+      "problem": "小容器自动缩容半空间致早晋升；传统双半空间内存浪费 50%",
+      "breakthrough": "Scavenger 默认上限提至 32 MiB；新增 --minor-ms 72 MiB 分页并发标清",
+      "new_pain": "MinorMS 仍默认关闭，小内存容器须主动核查并调优 --max-semi-space-size",
+      "tone": "green"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "text": "13 个 AllocationSpace，MAP_SPACE 已并入 OLD_SPACE",
+      "tone": "amber"
+    },
+    {
+      "text": "单页 256 KiB，超过 128 KiB 直入大对象空间 LO_SPACE",
+      "tone": "blue"
+    }
+  ]
+}

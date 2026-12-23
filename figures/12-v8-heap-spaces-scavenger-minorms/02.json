@@ -1,0 +1,66 @@
+{
+  "type": "matrix_diff",
+  "title": "V8 14.6 十三分区托管堆全景：常规空间、大对象与沙箱外可信区",
+  "subtitle": "对照 common/globals.h AllocationSpace：每页 256 KiB（build_config.h:80），常规对象上限 128 KiB",
+  "badge": "堆空间全景",
+  "width": 1180,
+  "name_col_width": 205,
+  "name_col_title": "空间分组",
+  "columns": [
+    "包含枚举（共 13 个）",
+    "是否移动 / 回收方式",
+    "典型驻留对象",
+    "关键工程边界"
+  ],
+  "rows": [
+    {
+      "name": "只读与年轻代",
+      "subtitle": "RO / NEW / NEW_LO",
+      "badge": "高频分配",
+      "tone": "green",
+      "cells": [
+        "RO_SPACE, NEW_SPACE, NEW_LO_SPACE",
+        "RO 永不回收；NEW 用 Scavenger/MinorMS",
+        "内置根/Map、短命 JS 对象、>128 KiB 年轻大对象",
+        "SemiSpace 默认上限 32 MiB；MinorMS 72 MiB"
+      ]
+    },
+    {
+      "name": "老生代与代码区",
+      "subtitle": "OLD / CODE / LO / CODE_LO",
+      "badge": "Major GC",
+      "tone": "blue",
+      "cells": [
+        "OLD_SPACE, CODE_SPACE, LO_SPACE, CODE_LO_SPACE",
+        "Orinoco 并发标记-清除-紧缩（LO 不移动）",
+        "长命对象、Map、JIT 码、大数组",
+        "受 --max-old-space-size 管控，防 OOM"
+      ]
+    },
+    {
+      "name": "多 Isolate 共享区",
+      "subtitle": "SHARED / SHARED_LO",
+      "badge": "跨线程共享",
+      "tone": "amber",
+      "cells": [
+        "SHARED_SPACE, SHARED_LO_SPACE",
+        "全局共享堆协同 Major GC",
+        "跨 Worker 共享不可变字符串与共享结构",
+        "可选开启，降低多 Worker 重复内存"
+      ]
+    },
+    {
+      "name": "沙箱外可信区",
+      "subtitle": "TRUSTED（4 个分区）",
+      "badge": "沙箱隔离",
+      "tone": "red",
+      "cells": [
+        "TRUSTED_SPACE / _LO, SHARED_TRUSTED_ / _LO",
+        "独立于 1 TiB 沙箱之外托管回收",
+        "BytecodeArray、WasmTrustedInstanceData",
+        "只能经 TrustedPointerTable 句柄间接访问"
+      ]
+    }
+  ],
+  "note": "注：早期 V8 独立的 MAP_SPACE 已并入 OLD_SPACE；任意大于 128 KiB 的常规对象直接分配到 *_LO_SPACE 且永不拷贝。"
+}

@@ -1,0 +1,93 @@
+{
+  "type": "state_machine",
+  "title": "MinorMS（--minor-ms）分页年轻代生命周期：并发标记与整页晋升",
+  "subtitle": "对照 minor-mark-sweep.cc 与 flag-definitions.h：90% 触发并发标，50% 存活或 age>=4 整页晋升",
+  "badge": "MinorMS 状态机",
+  "width": 1180,
+  "row_height": 150,
+  "states": [
+    {
+      "id": "alloc",
+      "label": "PagedNewSpace 分配",
+      "sub": "256 KiB 页 / 72 MiB 上限",
+      "row": 0,
+      "col": 0,
+      "tone": "green"
+    },
+    {
+      "id": "cmark",
+      "label": "后台并发标记",
+      "sub": "容量达 90% 触发",
+      "row": 0,
+      "col": 1,
+      "tone": "blue"
+    },
+    {
+      "id": "stw",
+      "label": "短 STW 收尾标记",
+      "sub": "扫栈根 + 排空队列",
+      "row": 0,
+      "col": 2,
+      "tone": "amber"
+    },
+    {
+      "id": "sweep",
+      "label": "并发按需清扫",
+      "sub": "构建空闲链表 FreeList",
+      "row": 1,
+      "col": 1,
+      "tone": "green"
+    },
+    {
+      "id": "promo",
+      "label": "零拷贝整页晋升",
+      "sub": "页链表直接挂入 OLD_SPACE",
+      "row": 1,
+      "col": 2,
+      "tone": "blue"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "alloc",
+      "to": "cmark",
+      "label": "已用 >= 90% 触发并发标",
+      "tone": "blue",
+      "curve": -12
+    },
+    {
+      "from": "cmark",
+      "to": "stw",
+      "label": "分配耗尽进入短暂停",
+      "tone": "amber",
+      "curve": -12
+    },
+    {
+      "from": "stw",
+      "to": "promo",
+      "label": "存活 >= 50% 或页龄 >= 4",
+      "tone": "blue",
+      "curve": 0
+    },
+    {
+      "from": "stw",
+      "to": "sweep",
+      "label": "低存活页留在年轻代",
+      "tone": "green",
+      "curve": 0
+    },
+    {
+      "from": "sweep",
+      "to": "alloc",
+      "label": "FreeList 供下轮 LAB 分配",
+      "tone": "green",
+      "curve": 22
+    }
+  ],
+  "guards_title": "MinorMS 关键阈值（flag-definitions.h:1036-1042, 3626）",
+  "guards": [
+    "minor_ms_concurrent_marking_trigger = 90（达到 90% 即启动并发标记）",
+    "minor_ms_page_promotion_threshold = 50% 且 max_lab_threshold = 30%",
+    "minor_ms_max_page_age = 4（无需移动对象，天然兼容保守栈扫描 CSS）"
+  ]
+}

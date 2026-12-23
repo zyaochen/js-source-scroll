@@ -1,0 +1,106 @@
+{
+  "type": "spacetime",
+  "title": "Orinoco Parallel Scavenger 并行疏散与 CAS 转发指针协议",
+  "subtitle": "对照 scavenger.cc 与 v8.dev/blog/orinoco-parallel-scavenger：多核工作窃取 + 局部 LAB 避免锁竞争",
+  "badge": "并行回收时序",
+  "width": 1180,
+  "nodes": [
+    {
+      "id": "main",
+      "label": "主线程 Scavenger",
+      "role": "发起 STW + 扫根",
+      "tone": "blue"
+    },
+    {
+      "id": "w1",
+      "label": "Worker 线程 #1",
+      "role": "独立 To-Space LAB",
+      "tone": "green"
+    },
+    {
+      "id": "w2",
+      "label": "Worker 线程 #2",
+      "role": "工作窃取队列",
+      "tone": "green"
+    },
+    {
+      "id": "obj",
+      "label": "From-Space 对象头",
+      "role": "Map 槽 CAS 竞争",
+      "tone": "amber"
+    }
+  ],
+  "events": [
+    {
+      "node": "main",
+      "t": 1,
+      "kind": "start",
+      "label": "分发根集与 OLD_TO_NEW 记忆集页",
+      "tone": "blue"
+    },
+    {
+      "node": "w1",
+      "t": 2,
+      "kind": "msg",
+      "label": "在本地 LAB 拷贝对象并 CAS 写转发指针",
+      "tone": "green"
+    },
+    {
+      "node": "w2",
+      "t": 3,
+      "kind": "warn",
+      "label": "并发撞同对象，CAS 失败退回本地 LAB",
+      "tone": "amber"
+    },
+    {
+      "node": "main",
+      "t": 4,
+      "kind": "end",
+      "label": "汇合工作窃取队列，交换半空间恢复 JS",
+      "tone": "blue"
+    }
+  ],
+  "messages": [
+    {
+      "from": "main",
+      "to": "w1",
+      "t1": 1,
+      "t2": 2,
+      "label": "并行派发记忆集分片",
+      "tone": "blue"
+    },
+    {
+      "from": "w1",
+      "to": "obj",
+      "t1": 2,
+      "t2": 2,
+      "label": "CAS(map -> forwarding_ptr) 成功",
+      "tone": "green"
+    },
+    {
+      "from": "w2",
+      "to": "obj",
+      "t1": 2,
+      "t2": 3,
+      "label": "CAS 失败，改用胜出者地址",
+      "tone": "amber"
+    },
+    {
+      "from": "w1",
+      "to": "main",
+      "t1": 3,
+      "t2": 4,
+      "label": "归并 Pretenuring 反馈",
+      "tone": "green"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "obj",
+      "t": 3,
+      "text": "无需全局锁：CAS 落败线程直接回退私有 LAB 指针并改指胜出副本",
+      "side": "right",
+      "tone": "amber"
+    }
+  ]
+}

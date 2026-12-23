@@ -1,0 +1,98 @@
+{
+  "type": "spacetime",
+  "title": "nodejs/node#55487 复盘：小容器半空间动态缩水引发早晋升链条",
+  "subtitle": "Node 18 固定 16 MiB 到 Node 20+ 按内存上限动态缩至 8 MiB/1 MiB，引爆 Kubernetes P99 抖动",
+  "badge": "公开生产故障",
+  "width": 1180,
+  "nodes": [
+    {
+      "id": "k8s",
+      "label": "K8s 容器限制",
+      "role": "512 MiB–2 GiB",
+      "tone": "slate"
+    },
+    {
+      "id": "v8",
+      "label": "V8 ConfigureHeap",
+      "role": "动态缩半空间",
+      "tone": "amber"
+    },
+    {
+      "id": "req",
+      "label": "在途 HTTP/SSR 请求",
+      "role": "耗时 80–150 ms",
+      "tone": "blue"
+    },
+    {
+      "id": "old",
+      "label": "OLD_SPACE 老生代",
+      "role": "被迫接盘垃圾",
+      "tone": "red"
+    }
+  ],
+  "events": [
+    {
+      "node": "k8s",
+      "t": 1,
+      "kind": "start",
+      "label": "升级 Node 20+，未显式配半空间",
+      "tone": "slate"
+    },
+    {
+      "node": "v8",
+      "t": 2,
+      "kind": "warn",
+      "label": "半空间按 1/32 缩至 8 MiB 甚至 1–2 MiB",
+      "tone": "amber"
+    },
+    {
+      "node": "req",
+      "t": 3,
+      "kind": "msg",
+      "label": "请求未完即连撞 2 次 Scavenge",
+      "tone": "blue"
+    },
+    {
+      "node": "old",
+      "t": 4,
+      "kind": "end",
+      "label": "短命临时对象早晋升，诱发频繁 Major GC",
+      "tone": "red"
+    }
+  ],
+  "messages": [
+    {
+      "from": "k8s",
+      "to": "v8",
+      "t1": 1,
+      "t2": 2,
+      "label": "2 GiB 容器: 1584 -> 1560 MiB",
+      "tone": "slate"
+    },
+    {
+      "from": "v8",
+      "to": "req",
+      "t1": 2,
+      "t2": 3,
+      "label": "10 ms 即填满半空间",
+      "tone": "amber"
+    },
+    {
+      "from": "req",
+      "to": "old",
+      "t1": 3,
+      "t2": 4,
+      "label": "早晋升推高老生代分配速率",
+      "tone": "red"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "old",
+      "t": 4,
+      "text": "显式传 --max-semi-space-size=32/64 即可让请求内垃圾死在年轻代",
+      "side": "right",
+      "tone": "green"
+    }
+  ]
+}

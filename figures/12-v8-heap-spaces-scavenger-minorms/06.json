@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "Scavenger 对比 MinorMS：空间利用率、停顿模型与适用负载对照",
+  "subtitle": "Node.js v26.15.1 默认使用 Parallel Scavenger，可用 --minor-ms 切换至非移动并发标记清除",
+  "badge": "收集器对照",
+  "width": 1180,
+  "name_col_width": 185,
+  "name_col_title": "对比维度",
+  "columns": [
+    "Parallel Scavenger（默认）",
+    "MinorMS（--minor-ms）",
+    "工程选型含义"
+  ],
+  "rows": [
+    {
+      "name": "物理内存利用",
+      "subtitle": "预留倍率",
+      "badge": "2x vs 1x",
+      "tone": "amber",
+      "cells": [
+        "双半空间（32 MiB 可用需 64 MiB）",
+        "单分页空间（72 MiB 100% 用于分配）",
+        "大年轻代下 MinorMS 省去 50% 空转半区"
+      ]
+    },
+    {
+      "name": "分配与碎片",
+      "subtitle": "Allocator 路径",
+      "badge": "紧致 vs FreeList",
+      "tone": "green",
+      "cells": [
+        "纯线性 bump-pointer，回收后零碎片",
+        "FreeList 切分 LAB，存在轻度页内碎片",
+        "极高短命小对象分配下 Scavenger 更快"
+      ]
+    },
+    {
+      "name": "STW 停顿来源",
+      "subtitle": "并发化程度",
+      "badge": "并行 vs 并发",
+      "tone": "blue",
+      "cells": [
+        "全量 STW 多线程并行拷贝存活对象",
+        "90% 即后台并发标，STW 仅做短收尾",
+        "高存活/中寿命大年轻代下 MinorMS 尾延迟更稳"
+      ]
+    },
+    {
+      "name": "对象移动与晋升",
+      "subtitle": "CSS 兼容性",
+      "badge": "搬迁 vs 原地",
+      "tone": "blue",
+      "cells": [
+        "必须移动对象，更新转发指针与记忆集",
+        "原地标清 + 256 KiB 整页零拷贝晋升",
+        "MinorMS 天然支持 Conservative Stack Scanning"
+      ]
+    }
+  ],
+  "note": "注：两者共用 AllocationSite Pretenuring 机制，若某分配点长期高存活，会直接跳过年轻代在老生代分配。"
+}

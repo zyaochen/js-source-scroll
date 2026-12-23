@@ -1,0 +1,84 @@
+{
+  "type": "log_tape",
+  "title": "Scavenger 双半空间 Cheney 拷贝与 AgeMark 两轮晋升机制",
+  "subtitle": "对照 new-spaces.h 与 scavenger.cc：From-Space 存活对象按 AgeMark 分流至 To-Space 或 OLD_SPACE",
+  "badge": "内存疏散",
+  "width": 1180,
+  "panels": [
+    {
+      "label": "GC 前：From-Space 填满（左侧低于 AgeMark 为上轮幸存者）",
+      "replicas": [
+        {
+          "label": "From-Space（活跃）",
+          "role": "线性分配耗尽",
+          "tone": "amber",
+          "entries": [
+            {
+              "idx": "A<Mark",
+              "term": "活(老)",
+              "cmd": "已活 1 轮 -> 晋升",
+              "state": "leader"
+            },
+            {
+              "idx": "B<Mark",
+              "term": "死",
+              "cmd": "不拷贝自动丢弃",
+              "state": "stale"
+            },
+            {
+              "idx": "C>Mark",
+              "term": "活(新)",
+              "cmd": "首次活 -> 拷 To",
+              "state": "committed"
+            },
+            {
+              "idx": "D>Mark",
+              "term": "死",
+              "cmd": "不拷贝自动丢弃",
+              "state": "stale"
+            }
+          ]
+        }
+      ],
+      "callout": "90%+ 新对象在首轮死亡，零成本随整页释放"
+    },
+    {
+      "label": "GC 后：角色互换，To-Space 紧致无碎片并更新 AgeMark",
+      "replicas": [
+        {
+          "label": "新 From-Space",
+          "role": "原 To-Space 紧凑排列",
+          "tone": "green",
+          "entries": [
+            {
+              "idx": "C",
+              "term": "幸存",
+              "cmd": "移至新 AgeMark 下",
+              "state": "committed"
+            },
+            {
+              "idx": "Free",
+              "term": "连续",
+              "cmd": "恢复 O(1) bump 分配",
+              "state": "leader"
+            }
+          ]
+        },
+        {
+          "label": "OLD_SPACE 晋升区",
+          "role": "长命对象落户",
+          "tone": "blue",
+          "entries": [
+            {
+              "idx": "A",
+              "term": "晋升",
+              "cmd": "二次存活或 To 超 25%",
+              "state": "committed"
+            }
+          ]
+        }
+      ],
+      "callout": "若半空间过小导致存活 >25%，新对象也会被提前挤进老生代！"
+    }
+  ]
+}

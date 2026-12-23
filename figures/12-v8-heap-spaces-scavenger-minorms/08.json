@@ -1,0 +1,54 @@
+{
+  "type": "matrix_diff",
+  "title": "【示意】200 MiB/s 高分配 SSR 服务：2 MiB、32 MiB 半空间与 MinorMS 对比",
+  "subtitle": "96% 短命对象在 150 ms 内随请求结束消亡，完整算式见 calc/12.py",
+  "badge": "算例对照",
+  "width": 1180,
+  "name_col_width": 200,
+  "name_col_title": "年轻代配置",
+  "columns": [
+    "回收周期与频率",
+    "回收时存活率与拷贝量",
+    "单次 STW 与 CPU 占比",
+    "老生代早晋升流量"
+  ],
+  "rows": [
+    {
+      "name": "缩容 2 MiB 半空间",
+      "subtitle": "小容器误配场景",
+      "badge": "严重早晋升",
+      "tone": "red",
+      "cells": [
+        "10.0 ms/次（100.00 次/s）",
+        "22% 仍在途（0.44 MiB）",
+        "0.41 ms / 单核 4.07% CPU",
+        "约 22.0 MiB/s 冲进 OLD_SPACE"
+      ]
+    },
+    {
+      "name": "默认 32 MiB 半空间",
+      "subtitle": "V8 14.6 桌面/大内存",
+      "badge": "理想甜点",
+      "tone": "green",
+      "cells": [
+        "160.0 ms/次（6.25 次/s）",
+        "仅 4% 存活（1.28 MiB）",
+        "0.61 ms / 单核 0.38% CPU",
+        "仅 4.0 MiB/s（降低 5.5x）"
+      ]
+    },
+    {
+      "name": "MinorMS 72 MiB",
+      "subtitle": "--minor-ms 分页",
+      "badge": "最低 STW",
+      "tone": "blue",
+      "cells": [
+        "360.0 ms/次（2.78 次/s）",
+        "90% 即并发标，不拷贝对象",
+        "STW 约 0.65 ms / 0.18% CPU",
+        "仅高存活页（>=50%）整页晋升"
+      ]
+    }
+  ],
+  "note": "注：以上 200 MiB/s 分配率为示意算例（calc/12.py）；实测收益可对照 nodejs/node#42511（+18% 吞吐）。"
+}
