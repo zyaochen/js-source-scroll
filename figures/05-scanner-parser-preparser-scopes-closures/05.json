@@ -1,0 +1,54 @@
+{
+  "type": "matrix_diff",
+  "title": "全解析与预解析在抽象语法树作用域和内存间各取权衡",
+  "subtitle": "Parser、首次 PreParser 与 ConsumedPreparseData 二次跳过三条路径的四维对照",
+  "badge": "解析对照",
+  "width": 1180,
+  "name_col_width": 188,
+  "name_col_title": "解析路径",
+  "columns": [
+    "AST 与 Zone 开销",
+    "作用域与变量记录",
+    "单函数内存参考",
+    "典型触发条件"
+  ],
+  "rows": [
+    {
+      "name": "Full Parser",
+      "subtitle": "ParseFunction",
+      "badge": "全量构建",
+      "tone": "blue",
+      "cells": [
+        "在主 Zone 构建完整 AST 并交 Ignition 编译",
+        "完整解析全部局部与外层绑定，生成 ScopeInfo",
+        "约 1,024 B 字节码与元数据",
+        "顶层脚本、PIFE、魔法注释或首次调用懒函数"
+      ]
+    },
+    {
+      "name": "首次 PreParser",
+      "subtitle": "PreParseFunction",
+      "badge": "懒跳过",
+      "tone": "amber",
+      "cells": [
+        "在 preparser_zone_ 仅校验语法，不建 AST，完即释放",
+        "迁移未解析变量至外层，按每变量 2 bit 写 PreparseData",
+        "16 变量函数约 24 B（8 B 对齐）",
+        "外层解析遇到的冷内部函数，且尚无预解析缓存"
+      ]
+    },
+    {
+      "name": "二次 SeekForward",
+      "subtitle": "ConsumedPreparseData",
+      "badge": "O(1) 跳跃",
+      "tone": "green",
+      "cells": [
+        "不扫函数体 Token，直接 SeekForward(end_position - 1)",
+        "从父级 PreparseData 恢复起止位、参数数与语言模式",
+        "零新增字节码，复用既有 PreparseData",
+        "中层函数被懒编译时跳过其内部尚未调用的孙函数"
+      ]
+    }
+  ],
+  "note": "来源：deps/v8/src/parsing/{parser.cc,preparser.cc,preparse-data.cc}；calc/05.py（10,000 函数包 80% 冷函数省 78.1% 内存）。"
+}

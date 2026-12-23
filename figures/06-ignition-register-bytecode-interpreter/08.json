@@ -1,0 +1,104 @@
+{
+  "type": "decision_tree",
+  "title": "字节码冲刷决策：过三道豁免门并满六轮 GC 才清",
+  "subtitle": "Major GC 标记阶段对 SharedFunctionInfo 逐层筛查，决定保留字节码或退回 CompileLazy",
+  "badge": "冲刷决策",
+  "width": 1160,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "是否启用 flush_bytecode 且非 Resumable / 允许懒编译？"
+    },
+    {
+      "id": "o_keep1",
+      "kind": "recommend",
+      "label": "强引用保留 BytecodeArray",
+      "detail": "async/generator 或禁用懒编译函数直接豁免，不递增 age",
+      "tone": "slate"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "SFI 仅挂 Bytecode，或挂 Baseline 且 flush_baseline_code=true？"
+    },
+    {
+      "id": "o_keep2",
+      "kind": "recommend",
+      "label": "跳过冲刷（默认保护 Sparkplug）",
+      "detail": "Node.js v26 默认 flush_baseline_code=false，已升基线即免清",
+      "tone": "blue"
+    },
+    {
+      "id": "q3",
+      "kind": "question",
+      "label": "MakeOlder 后 age >= 6（默认 bytecode_old_age）且无活跃栈帧？"
+    },
+    {
+      "id": "o_keep3",
+      "kind": "recommend",
+      "label": "本轮保留，等待下轮 Major GC",
+      "detail": "若期间被调用，EntryTrampoline 立刻重置 age=0",
+      "tone": "green"
+    },
+    {
+      "id": "o_flush",
+      "kind": "recommend",
+      "label": "FlushBytecodeFromSFI + 还原 CFCA",
+      "detail": "换回 UncompiledData(24B)，闭包改指 CompileLazy 并释放 FeedbackVector",
+      "tone": "amber"
+    },
+    {
+      "id": "warn",
+      "kind": "antipattern",
+      "label": "反模式：虚拟空源串 cachedData 遇冲刷",
+      "detail": "函数冷 6 轮 GC 后被清，再调进入 CompileLazy 重解析空源串即抛 SyntaxError",
+      "tone": "red"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "o_keep1",
+      "label": "否（豁免）",
+      "tone": "slate"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "是",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "o_keep2",
+      "label": "否（受保护）",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "q3",
+      "label": "是（可老化）",
+      "tone": "green"
+    },
+    {
+      "from": "q3",
+      "to": "o_keep3",
+      "label": "age < 6 或在栈",
+      "tone": "green"
+    },
+    {
+      "from": "q3",
+      "to": "o_flush",
+      "label": "age >= 6 且无人引用",
+      "tone": "amber"
+    },
+    {
+      "from": "o_flush",
+      "to": "warn",
+      "label": "Bytenode 踩坑",
+      "tone": "red"
+    }
+  ],
+  "note": "来源：deps/v8/src/heap/marking-visitor-inl.h、mark-compact.cc 与 flag-definitions.h。"
+}

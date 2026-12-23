@@ -1,0 +1,34 @@
+{
+  "type": "quorum_ring",
+  "title": "原生堆外缓冲靠扩展节点与并发清扫器解耦回收",
+  "subtitle": "V8 堆内对象、ExternalPointer/SandboxedPointer 边界与原生堆 BackingStore / ArrayBufferSweeper 拓扑",
+  "badge": "所有权拓扑",
+  "width": 1300,
+  "body_height": 490,
+  "mode": "quorum",
+  "nodes": [
+    {"id": "ta", "label": "JSTypedArray", "tag": "104B V8堆", "x": 0.08, "y": 0.24, "tone": "blue", "icon": "crown"},
+    {"id": "ab", "label": "JSArrayBuffer", "tag": "96B V8堆", "x": 0.08, "y": 0.76, "tone": "blue", "icon": "server"},
+    {"id": "ext", "label": "ABExtension", "tag": "GC代理", "x": 0.46, "y": 0.76, "tone": "amber", "icon": "clock"},
+    {"id": "bs", "label": "BackingStore", "tag": "shared_ptr", "x": 0.46, "y": 0.24, "tone": "green", "icon": "server"},
+    {"id": "sweeper", "label": "ABSweeper", "tag": "并发清扫", "x": 0.90, "y": 0.76, "tone": "teal", "icon": "bolt"},
+    {"id": "osmem", "label": "Allocator/OS", "tag": "堆外字节", "x": 0.90, "y": 0.24, "tone": "slate", "icon": "server"}
+  ],
+  "groups": [
+    {"label": "V8 托管堆（GC 扫描）", "members": ["ta", "ab"], "tone": "blue"},
+    {"label": "C++ 原生堆外（不占 V8 堆上限）", "members": ["ext", "bs", "sweeper", "osmem"], "tone": "green"}
+  ],
+  "edges": [
+    {"from": "ta", "to": "ab", "label": "buffer 指针", "tone": "blue"},
+    {"from": "ta", "to": "osmem", "label": "external_pointer 直访", "tone": "green", "curve": -28},
+    {"from": "ab", "to": "ext", "label": "extension 句柄", "tone": "amber"},
+    {"from": "ext", "to": "bs", "label": "shared_ptr<BackingStore>", "tone": "green"},
+    {"from": "bs", "to": "osmem", "label": "buffer_start_ / Resize", "tone": "teal"},
+    {"from": "sweeper", "to": "ext", "label": "并发删未标记节点", "style": "dashed", "tone": "amber"},
+    {"from": "ab", "to": "ta", "label": "views 弱引用(单视图)", "style": "dashed", "tone": "slate", "curve": 28}
+  ],
+  "side_notes": [
+    {"title": "双轨脱钩风险", "text": "SharedArrayBuffer 与 EmptyDeleter 的 PerIsolateAccountingLength()=0；若自定义 Deleter 延后 free，RSS 暴涨而 heapUsed 不动。", "tone": "red"}
+  ],
+  "note": "来源：deps/v8/src/objects/js-array-buffer.h、backing-store.{h,cc}、heap/array-buffer-sweeper.h。"
+}

@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "四类前端执行方案对照：累加器寄存器机折中体积与分发",
+  "subtitle": "对照 Full-codegen、纯栈机、三地址寄存器机与 Ignition 在内存、编码密度与 JIT 衔接上的取舍",
+  "badge": "硬核对照",
+  "width": 1160,
+  "name_col_width": 190,
+  "name_col_title": "执行方案",
+  "columns": ["代码内存占比", "指令编码与操作数", "分发与分支预测", "与上层 JIT 衔接"],
+  "rows": [
+    {
+      "name": "Full-codegen",
+      "subtitle": "V8 旧基线",
+      "badge": "已废弃",
+      "tone": "amber",
+      "cells": [
+        "基线机器码占 Chrome JS 堆近 1/3",
+        "原生定长/变长机器指令，体积膨胀 2–4 倍",
+        "原生跳转无分发循环，但 icache 压力高",
+        "与 Crankshaft 脱节，优化须回溯源码重解析"
+      ]
+    },
+    {
+      "name": "纯栈式字节码",
+      "subtitle": "JVM / CPython",
+      "badge": "编码极短",
+      "tone": "slate",
+      "cells": [
+        "字节码紧凑，单操作码无需显式寄存器号",
+        "每步运算须频繁 push/pop，指令条数偏多",
+        "指令条数多导致间接分发总次数显著升高",
+        "须模拟操作数栈高度才能还原 SSA 静态流"
+      ]
+    },
+    {
+      "name": "三地址寄存器机",
+      "subtitle": "Lua / Dalvik",
+      "badge": "指令少",
+      "tone": "purple",
+      "cells": [
+        "每条指令携带 dst/src1/src2，编码偏宽",
+        "addProp 示例需 12 B，操作数字节多出 50%",
+        "分发次数少，适合定长 32 位解码",
+        "显式寄存器号便于直接映射 SSA 虚拟值"
+      ]
+    },
+    {
+      "name": "Ignition 累加器机",
+      "subtitle": "V8 14.6 现行",
+      "badge": "主力方案",
+      "tone": "blue",
+      "cells": [
+        "体积为基线机器码 25%–50%，ARM64 缩 9 倍",
+        "197/212 指令隐式用累加器，addProp 仅 8 B",
+        "768 项 DispatchTable 尾调用 + ShortStar 融合",
+        "Sparkplug/Maglev/TurboFan 共享同构帧与字节码"
+      ]
+    }
+  ],
+  "note": "来源：deps/v8/src/interpreter/bytecodes.h、calc/06.py 与 v8.dev 官方基准数据。"
+}

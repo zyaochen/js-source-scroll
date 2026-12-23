@@ -1,0 +1,82 @@
+{
+  "type": "state_machine",
+  "title": "反馈向量延迟分配：冷函数零开销，热函数按预算升级",
+  "subtitle": "FeedbackCell::value 从轻量 ClosureFeedbackCellArray 跃迁至重型 FeedbackVector 并驱动四级 JIT",
+  "badge": "状态机涂鸦",
+  "row_height": 176,
+  "states": [
+    {
+      "id": "cold",
+      "label": "冷函数无向量",
+      "sub": "值=Undefined/CFCA(32B)",
+      "row": 0,
+      "col": 0,
+      "tone": "slate",
+      "icon": "zzz"
+    },
+    {
+      "id": "fv",
+      "label": "已配 FeedbackVector",
+      "sub": "48B 头+8B/槽 + Sparkplug",
+      "row": 0,
+      "col": 1,
+      "tone": "blue",
+      "icon": "server"
+    },
+    {
+      "id": "maglev",
+      "label": "Maglev 中层优化",
+      "sub": "消费 IC 与二元算术反馈",
+      "row": 1,
+      "col": 1,
+      "tone": "green",
+      "icon": "bolt"
+    },
+    {
+      "id": "tf",
+      "label": "TurboFan 峰值优化",
+      "sub": "激进内联与类型特化",
+      "row": 1,
+      "col": 0,
+      "tone": "purple",
+      "icon": "crown"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "cold",
+      "to": "fv",
+      "label": "预算扣尽(8x 字节码长)",
+      "tone": "blue",
+      "curve": -20
+    },
+    {
+      "from": "fv",
+      "to": "maglev",
+      "label": "400x(Android 1000x)",
+      "tone": "green",
+      "curve": 28
+    },
+    {
+      "from": "maglev",
+      "to": "tf",
+      "label": "3000x / OSR 500x",
+      "tone": "purple",
+      "curve": -20
+    },
+    {
+      "from": "fv",
+      "to": "cold",
+      "label": "6 轮 GC 冲刷还原 CFCA",
+      "tone": "amber",
+      "style": "dashed",
+      "curve": 36
+    }
+  ],
+  "guards_title": "延迟分配与分层守卫（TieringManager）",
+  "guards": [
+    "bytecode_length > 60 KiB (61,440 B) 时预算设为 INT_MAX/2，禁止送入高阶优化",
+    "IC 变更后至少再跑 minimum_invocations_after_ic_update (500 次) 避免过早去优化"
+  ],
+  "note": "来源：deps/v8/src/execution/tiering-manager.cc、feedback-cell.tq、flag-definitions.h 与 calc/06.py。"
+}

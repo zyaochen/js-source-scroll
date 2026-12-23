@@ -1,0 +1,144 @@
+{
+  "type": "log_tape",
+  "title": "变长字节码编码：三级前缀缩放与单字节短存指令",
+  "subtitle": "Node.js v26.15.1 (8B Tagged) 下 64 B 对象头与单/双/四字节操作数及 ShortStar 压缩对比",
+  "badge": "编码剖面",
+  "panels": [
+    {
+      "label": "(a) BytecodeArray 对象头（Node.js 8B Tagged = 64 B；Chrome 4B+Sandbox = 40 B）",
+      "replicas": [
+        {
+          "label": "Header",
+          "role": "ExposedTrusted",
+          "icon": "server",
+          "tone": "blue",
+          "commit_idx": 6,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 0,
+              "cmd": "map(8B)",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 8,
+              "cmd": "len(8B)",
+              "state": "committed"
+            },
+            {
+              "idx": 3,
+              "term": 16,
+              "cmd": "wrap(8B)",
+              "state": "committed"
+            },
+            {
+              "idx": 4,
+              "term": 24,
+              "cmd": "srcPos(8B)",
+              "state": "committed"
+            },
+            {
+              "idx": 5,
+              "term": 32,
+              "cmd": "hdlr(8B)",
+              "state": "committed"
+            },
+            {
+              "idx": 6,
+              "term": 40,
+              "cmd": "cpool(8B)",
+              "state": "committed"
+            },
+            {
+              "idx": 7,
+              "term": 48,
+              "cmd": "frm/prm(8B)",
+              "state": "committed"
+            },
+            {
+              "idx": 8,
+              "term": 56,
+              "cmd": "nt+pad(8B)",
+              "state": "committed"
+            }
+          ]
+        }
+      ],
+      "callout": "kMaxSize = 512 MiB；64 B 头后紧接 bytes[length]；沙箱下通过 BytecodeWrapper 暴露并经 MarkVerified 发布"
+    },
+    {
+      "label": "(b) 指令流编码：kSingle 默认 1B、ShortStar 省半、超 255 槽位前插 Wide/ExtraWide",
+      "replicas": [
+        {
+          "label": "kSingle",
+          "role": "默认 1B 槽",
+          "icon": "bolt",
+          "tone": "green",
+          "commit_idx": 4,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "GetNamed(4B)",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 1,
+              "cmd": "Star0(1B)",
+              "state": "committed"
+            },
+            {
+              "idx": 3,
+              "term": 1,
+              "cmd": "Add(3B)",
+              "state": "committed"
+            },
+            {
+              "idx": 4,
+              "term": 1,
+              "cmd": "Return(1B)",
+              "state": "committed"
+            }
+          ]
+        },
+        {
+          "label": "Wide/Extra",
+          "role": "前缀缩放",
+          "icon": "clock",
+          "tone": "amber",
+          "commit_idx": 3,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 2,
+              "cmd": "Wide(0x00)",
+              "state": "uncommitted"
+            },
+            {
+              "idx": 2,
+              "term": 2,
+              "cmd": "LdaConst(2B)",
+              "state": "uncommitted"
+            },
+            {
+              "idx": 3,
+              "term": 4,
+              "cmd": "ExtraWide",
+              "state": "conflict"
+            },
+            {
+              "idx": 4,
+              "term": 4,
+              "cmd": "LdaConst(4B)",
+              "state": "conflict"
+            }
+          ]
+        }
+      ],
+      "callout": "r0..r15 写回用 Star0..Star15 仅 1 B（省 50%）；槽位 >255 插 Wide（2B），>65535 插 ExtraWide（4B）"
+    }
+  ],
+  "note": "来源：deps/v8/src/objects/bytecode-array.h、bytecode-operands.h、bytecode-array-writer.cc 与 calc/06.py。"
+}

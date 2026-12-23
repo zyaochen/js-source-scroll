@@ -1,0 +1,127 @@
+{
+  "type": "log_tape",
+  "title": "扫描器凭四槽环与完美哈希零回溯切分源码词法",
+  "subtitle": "BufferedCharacterStream 512 码元块读取、1 字符前瞻与 4 槽 TokenDesc 滑动窗布局",
+  "badge": "词法内存带",
+  "width": 1160,
+  "panels": [
+    {
+      "label": "(a) Utf16CharacterStream 字符缓冲与 c0_ 单字符前瞻（kBufferSize = 512 码元 = 1024 B）",
+      "replicas": [
+        {
+          "label": "UTF-16 缓冲",
+          "role": "buffer_[512]",
+          "icon": "server",
+          "tone": "blue",
+          "commit_idx": 4,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 0,
+              "cmd": "async",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 5,
+              "cmd": " (x)",
+              "state": "committed"
+            },
+            {
+              "idx": 3,
+              "term": 9,
+              "cmd": " => ",
+              "state": "committed"
+            },
+            {
+              "idx": 4,
+              "term": 13,
+              "cmd": "{...}",
+              "state": "committed"
+            },
+            {
+              "idx": 5,
+              "term": 18,
+              "cmd": "c0_ 前瞻",
+              "state": "conflict"
+            }
+          ]
+        },
+        {
+          "label": "关键字哈希",
+          "role": "128 槽掩码",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 2,
+              "cmd": "min=2",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 10,
+              "cmd": "max=10",
+              "state": "committed"
+            },
+            {
+              "idx": 3,
+              "term": 52,
+              "cmd": "52 关键字",
+              "state": "committed"
+            },
+            {
+              "idx": 4,
+              "term": 64,
+              "cmd": "hash<=64",
+              "state": "committed"
+            }
+          ]
+        }
+      ],
+      "callout": "PerfectKeywordHash 用长度 [2, 10] 与 Hash(str, len) & 0x7f 一次查表区分 52 个关键字与普通标识符"
+    },
+    {
+      "label": "(b) token_storage_[4] 四槽前瞻环：支撑 async x => 与 //# 魔法注释识别",
+      "replicas": [
+        {
+          "label": "Token 环",
+          "role": "4 槽指针轮转",
+          "icon": "server",
+          "tone": "amber",
+          "commit_idx": 4,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 0,
+              "cmd": "current_",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 1,
+              "cmd": "next_",
+              "state": "committed"
+            },
+            {
+              "idx": 3,
+              "term": 2,
+              "cmd": "next_next_",
+              "state": "committed"
+            },
+            {
+              "idx": 4,
+              "term": 3,
+              "cmd": "next_x3_",
+              "state": "committed"
+            }
+          ]
+        }
+      ],
+      "callout": "BookmarkScope 记录流位置；PreParser 回退或 SeekForward(end_position - 1) 可直接重定位扫描器"
+    }
+  ],
+  "note": "来源：deps/v8/src/parsing/{scanner.h,scanner.cc,scanner-character-streams.cc,keywords-gen.h}；calc/05.py。"
+}

@@ -1,0 +1,29 @@
+{
+  "type": "decision_tree",
+  "title": "空隙过千或密度跌破三倍阈值即转数字字典",
+  "subtitle": "ShouldConvertToSlowElements（js-objects-inl.h:1088-1116）与 delete 稀疏抽样完整判定树",
+  "badge": "退化判定",
+  "width": 1180,
+  "nodes": [
+    {"id": "q1", "kind": "question", "label": "写入下标 index < 当前 capacity？", "detail": "无需扩容底层 FixedArray", "tone": "blue"},
+    {"id": "r1", "kind": "recommend", "label": "留在快数组（原地写入）", "detail": "零搬迁；仅在越界填洞时可能升级 HOLEY", "tone": "green"},
+    {"id": "q2", "kind": "question", "label": "跨度 index - capacity >= 1024？", "detail": "JSObject::kMaxGap = 1024 硬门槛", "tone": "amber"},
+    {"id": "a1", "kind": "antipattern", "label": "立即退化 NumberDictionary", "detail": "哪怕只写 arr[1024]=1，整数组直接转慢哈希", "tone": "red"},
+    {"id": "q3", "kind": "question", "label": "新容量在免检上限内？", "detail": "老生代 <=500；新生代 <=5000", "tone": "blue"},
+    {"id": "r2", "kind": "recommend", "label": "按 1.5x+16 扩容保持快数组", "detail": "NewElementsCapacity(index+1)，暂不扫描密度", "tone": "green"},
+    {"id": "q4", "kind": "question", "label": "3 * ComputeCap(used) * 3 <= new_cap？", "detail": "kPreferFastElementsSizeFactor=3, kEntrySize=3", "tone": "amber"},
+    {"id": "a2", "kind": "antipattern", "label": "NormalizeElements 转字典", "detail": "稀疏度超过 3 倍字典成本；delete 每删 len/16 次也会抽检", "tone": "red"},
+    {"id": "r3", "kind": "recommend", "label": "继续保持快数组扩容", "detail": "有效元素足够密集，连续数组仍更省空间", "tone": "green"}
+  ],
+  "edges": [
+    {"from": "q1", "to": "r1", "label": "是", "tone": "green"},
+    {"from": "q1", "to": "q2", "label": "否（需扩容）", "tone": "amber"},
+    {"from": "q2", "to": "a1", "label": "是（>=1024）", "tone": "red"},
+    {"from": "q2", "to": "q3", "label": "否（<1024）", "tone": "blue"},
+    {"from": "q3", "to": "r2", "label": "是", "tone": "green"},
+    {"from": "q3", "to": "q4", "label": "否", "tone": "amber"},
+    {"from": "q4", "to": "a2", "label": "是（过稀疏）", "tone": "red"},
+    {"from": "q4", "to": "r3", "label": "否（够密集）", "tone": "green"}
+  ],
+  "note": "来源：deps/v8/src/objects/js-objects.{h,inl.h}、dictionary.h、elements.cc:2252-2302 与 calc/03.py。"
+}

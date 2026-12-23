@@ -1,0 +1,117 @@
+{
+  "type": "spacetime",
+  "title": "尾调用跳表分发：768 项查表消除中央分发瓶颈",
+  "subtitle": "每条字节码处理器结尾直接尾调用下一处理器，Wide 偏置 +256/+512，ShortStar 就地内联省跳",
+  "badge": "分发时序",
+  "width": 1120,
+  "lane_height": 94,
+  "nodes": [
+    {
+      "id": "tramp",
+      "label": "EntryTrampoline",
+      "role": "建帧 + 重置 age=0",
+      "tone": "blue",
+      "icon": "crown"
+    },
+    {
+      "id": "tbl",
+      "label": "DispatchTable",
+      "role": "3x256=768 项 (6 KiB)",
+      "tone": "slate",
+      "icon": "server"
+    },
+    {
+      "id": "h1",
+      "label": "Add / LdaSmi",
+      "role": "CSA 处理器 + Lookahead",
+      "tone": "green",
+      "icon": "bolt"
+    },
+    {
+      "id": "h2",
+      "label": "Wide / NextOp",
+      "role": "宽前缀 +256/+512 路由",
+      "tone": "amber",
+      "icon": "clock"
+    }
+  ],
+  "events": [
+    {
+      "node": "tramp",
+      "t": 1.0,
+      "kind": "dot",
+      "label": "age=0 & 加载 FV",
+      "tone": "blue"
+    },
+    {
+      "node": "h1",
+      "t": 4.8,
+      "kind": "dot",
+      "label": "内联 Star0..15",
+      "tone": "green"
+    },
+    {
+      "node": "h2",
+      "t": 8.4,
+      "kind": "dot",
+      "label": "按 2B/4B 解码执行",
+      "tone": "amber"
+    }
+  ],
+  "messages": [
+    {
+      "from": "tramp",
+      "to": "tbl",
+      "t1": 1.4,
+      "t2": 2.4,
+      "label": "tbl[op0] 首跳",
+      "mono": true,
+      "tone": "blue"
+    },
+    {
+      "from": "tbl",
+      "to": "h1",
+      "t1": 2.6,
+      "t2": 3.7,
+      "label": "TailCall Handler",
+      "mono": true,
+      "tone": "green"
+    },
+    {
+      "from": "h1",
+      "to": "tbl",
+      "t1": 6.1,
+      "t2": 7.1,
+      "label": "独立间接跳转(拆 BTB)",
+      "tone": "green"
+    },
+    {
+      "from": "tbl",
+      "to": "h2",
+      "t1": 7.3,
+      "t2": 8.2,
+      "label": "Wide: tbl[256+op]",
+      "mono": true,
+      "tone": "amber"
+    },
+    {
+      "from": "h2",
+      "to": "tbl",
+      "t1": 8.7,
+      "t2": 9.6,
+      "label": "TailCallBytecodeDispatch",
+      "mono": true,
+      "tone": "amber"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "h1",
+      "t": 5.0,
+      "text": "StarDispatchLookahead：对高频指令前瞻融合紧随的 Star0..15，省 1 次尾调用并分离分支预测点。",
+      "side": "bottom",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：deps/v8/src/interpreter/interpreter.{h,cc} 与 interpreter-assembler.cc。"
+}

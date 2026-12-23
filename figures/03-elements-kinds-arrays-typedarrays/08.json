@@ -1,0 +1,56 @@
+{
+  "type": "matrix_diff",
+  "title": "六类数组方案在槽宽、扫描压力与扩容上差异悬殊",
+  "subtitle": "Node.js v26.15.1 默认 64 位非压缩构建（kTaggedSize=8 B）下 6 种元素形态横向对照",
+  "badge": "方案对照",
+  "width": 1220,
+  "name_col_title": "存储形态",
+  "name_col_width": 200,
+  "columns": ["每元素净字节", "空洞与越界语义", "GC 指针扫描", "动态扩容策略", "适用场景"],
+  "col_weights": [1.0, 1.3, 1.0, 1.2, 1.5],
+  "rows": [
+    {
+      "name": "PACKED_SMI",
+      "subtitle": "FixedArray (纯整数)",
+      "badge": "最轻量 JSArray",
+      "tone": "green",
+      "cells": ["8 B (压缩 4 B)", "无空洞，无原型链回溯", "需扫但免追踪 Smi", "1.5x + 16 搬迁", "紧凑整数 ID、计数器、索引列表"]
+    },
+    {
+      "name": "PACKED_DOUBLE",
+      "subtitle": "FixedDoubleArray",
+      "badge": "无盒装浮点",
+      "tone": "blue",
+      "cells": ["8 B 原始 f64", "无空洞，直接读 f64", "零指针扫描", "1.5x + 16 搬迁", "可变长纯浮点数值数组"]
+    },
+    {
+      "name": "HOLEY_ELEMENTS",
+      "subtitle": "FixedArray (终态)",
+      "badge": "多态对象数组",
+      "tone": "amber",
+      "cells": ["8 B + 16 B/浮点盒", "读 the_hole 查守卫/原型", "逐槽追踪堆对象", "1.5x + 16 搬迁", "异构对象集合、含 null/字符串"]
+    },
+    {
+      "name": "NumberDictionary",
+      "subtitle": "DICTIONARY_ELEMENTS",
+      "badge": "稀疏兜底",
+      "tone": "red",
+      "cells": ["~48 B/项 + 盒装", "哈希探测，未命中查原型", "扫全表 3 槽/桶", "2 倍幂重建表", "极稀疏大跨度下标（非密集数组）"]
+    },
+    {
+      "name": "定长 TypedArray",
+      "subtitle": "Uint8/Float16/Float64",
+      "badge": "数值/二进制首选",
+      "tone": "green",
+      "cells": ["1/2/4/8 B 紧致", "无洞，越界返回 undefined", "零元素扫描", "不可变长(<=64B堆内)", "音视频、矩阵、协议编解码、时序"]
+    },
+    {
+      "name": "RAB / GSAB 视图",
+      "subtitle": "RAB_GSAB_* 12 态",
+      "badge": "零拷贝原地伸缩",
+      "tone": "teal",
+      "cells": ["1/2/4/8 B 紧致", "每次读动态长度/判 OOB", "零元素扫描", "虚页预留原地提交", "流式缓冲、Wasm/Worker 共享增长"]
+    }
+  ],
+  "note": "来源：deps/v8/src/objects/elements-kind.h、js-array-buffer.tq、backing-store.cc 与 calc/03.py。"
+}

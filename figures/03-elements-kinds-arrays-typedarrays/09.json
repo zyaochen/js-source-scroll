@@ -1,0 +1,49 @@
+{
+  "type": "matrix_diff",
+  "title": "百万浮点时序在不同存储下总内存相差八倍以上",
+  "subtitle": "示意算例：1,000,000 点 IEEE 754 时序特征（Node.js v26.15.1 默认非压缩 64 位，数据见 calc/03.py）",
+  "badge": "定量复算",
+  "width": 1220,
+  "name_col_title": "存储方案",
+  "name_col_width": 210,
+  "columns": ["总内存 (非压缩)", "相对基线", "压缩指针总内存", "扩容拷贝与 GC 负载", "工程结论"],
+  "col_weights": [1.2, 0.8, 1.1, 1.4, 1.5],
+  "rows": [
+    {
+      "name": "A: Float64Array",
+      "subtitle": "堆外 BackingStore",
+      "badge": "基线 1.00x",
+      "tone": "green",
+      "cells": ["8.00 MB (堆内 200 B)", "1.00x", "8.00 MB (堆内 144 B)", "0 次扩容 / 0 元素 GC 扫描", "全精度数值流水线最优解"]
+    },
+    {
+      "name": "B: Float32Array",
+      "subtitle": "24 位尾数单精度",
+      "badge": "省 50%",
+      "tone": "teal",
+      "cells": ["4.00 MB (堆内 200 B)", "0.50x", "4.00 MB (堆内 144 B)", "0 次扩容 / 0 元素 GC 扫描", "可接受 7 位有效数字时首选"]
+    },
+    {
+      "name": "C: PACKED_DOUBLE",
+      "subtitle": "[] 循环 push 100 万次",
+      "badge": "26 次扩容",
+      "tone": "blue",
+      "cells": ["9.68 MB (121 万槽)", "1.21x", "9.68 MB", "26 次扩容累计拷贝 19.35 MB", "免 GC 扫描但有 21% 尾余量"]
+    },
+    {
+      "name": "D: HOLEY_ELEMENTS",
+      "subtitle": "混入 1 个 null 触发盒装",
+      "badge": "百万 HeapNumber",
+      "tone": "amber",
+      "cells": ["25.68 MB (盒占 16 MB)", "3.21x", "16.84 MB (盒占 12 MB)", "100 万 HeapNumber 挤占老生代", "切忌在数值数组里混放 null/字符串"]
+    },
+    {
+      "name": "E: NumberDictionary",
+      "subtitle": "先写 arr[1000000]=0",
+      "badge": "8.29x 灾难",
+      "tone": "red",
+      "cells": ["66.33 MB (209 万桶)", "8.29x", "37.17 MB", "50.33 MB 哈希表 + 16 MB 盒装", "预写尾部触发 kMaxGap 致 8 倍膨胀"]
+    }
+  ],
+  "note": "来源：示意算例，全部数值经 calc/03.py 按 Node.js v26.15.1 源码公式复算。"
+}

@@ -1,0 +1,53 @@
+{
+  "type": "evolution_chain",
+  "title": "弃用基线机器码：一份字节码统一四级 JIT 前端",
+  "subtitle": "从直接生成占堆近 1/3 的无优化机器码，转向 Ignition 累加器字节码单一事实源",
+  "badge": "演进链",
+  "cols": 3,
+  "steps": [
+    {
+      "era": "2010–2016",
+      "title": "Full-codegen + Crankshaft",
+      "problem": "九套架构各自手写基线代码，新 ES 特性难以同步落地",
+      "breakthrough": "跳过解释器直出机器码，冷启动快且能及时进 Crankshaft",
+      "new_pain": "基线机器码占堆近 1/3，Crankshaft 须从源码重解析",
+      "tone": "amber"
+    },
+    {
+      "era": "2017 (V8 5.9)",
+      "title": "Ignition + TurboFan 双层",
+      "problem": "低内存设备被基线机器码撑爆，优化与去优化路径割裂",
+      "breakthrough": "212 条紧凑字节码压小至 25%–50%，直喂 TurboFan",
+      "new_pain": "热函数在进入重型 TurboFan 前滞留解释器拉高首帧延迟",
+      "tone": "blue"
+    },
+    {
+      "era": "2021–2026 (V8 14.6)",
+      "title": "Ignition 统一四级分层前端",
+      "problem": "解释器与峰值优化器间缺中间阶梯，编译延迟与吞吐难兼顾",
+      "breakthrough": "Sparkplug 1:1 翻译 + Maglev 单趟 SSA + Turboshaft 峰值",
+      "new_pain": "FeedbackVector 延迟分配与 6 轮 GC 冲刷须严防误清与缓存泄漏",
+      "tone": "green"
+    }
+  ],
+  "branches": [
+    {
+      "title": "低内存 / 冷代码路线",
+      "detail": "延迟分配 FeedbackVector（8 次）+ 6 轮 Major GC 冲刷冷字节码，稳住堆上限",
+      "tone": "teal"
+    },
+    {
+      "title": "高吞吐 / 峰值 JIT 路线",
+      "detail": "以同一份 BytecodeArray + FeedbackVector 依次驱动 Sparkplug、Maglev（400 次）与 TurboFan（3000 次）",
+      "tone": "purple"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "title": "架构便签",
+      "text": "Ignition 不只是解释器：它是 V8 14.6 全管线唯一前端 IR，ARM64 基线代码内存实测收缩 9 倍。",
+      "tone": "blue"
+    }
+  ],
+  "note": "来源：v8.dev/blog/ignition-interpreter、launching-ignition-and-turbofan 与 Node.js v26.15.1 (V8 14.6.202.34) 源码。"
+}

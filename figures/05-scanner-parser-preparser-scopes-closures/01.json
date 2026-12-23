@@ -1,0 +1,54 @@
+{
+  "type": "evolution_chain",
+  "title": "扫描与懒解析压低启动耗时而共享上下文引爆闭包泄漏",
+  "subtitle": "从 UTF-16 字符流到词法作用域分配：V8 14.6 解析前端的三段提速与一处内存暗礁",
+  "badge": "解析主线",
+  "width": 1180,
+  "cols": 3,
+  "steps": [
+    {
+      "era": "第 1 阶段",
+      "title": "Scanner 与四槽前瞻",
+      "problem": "源码按 UTF-16 码元逐字切分，关键字与注释占比极高",
+      "breakthrough": "512 码元缓冲 + 4 槽 Token 环 + 52 词完美哈希零回溯扫描",
+      "new_pain": "急切建全量 AST 与字节码拖慢首屏启动与堆内存",
+      "tone": "slate"
+    },
+    {
+      "era": "第 2 阶段",
+      "title": "PreParser 与字节码刷清",
+      "problem": "启动期约 80% 冷函数不会立即执行，全解析白耗算力",
+      "breakthrough": "CRTP 共用语法跳过 AST，每变量 2 bit 存 PreparseData 且 6 轮 GC 刷清",
+      "new_pain": "PIFE 误判或深嵌套触发二次解析，需显式编译提示纠偏",
+      "tone": "blue"
+    },
+    {
+      "era": "第 3 阶段",
+      "title": "Scope 分析与堆 Context",
+      "problem": "内部闭包存活超外层栈帧，跨函数捕获变量无法留栈",
+      "breakthrough": "Lookup 跨函数标逃逸入 Context 堆对象，同层按固定槽索引读取",
+      "new_pain": "同作用域所有闭包共享唯一 Context，无关闭包连带钉死大负载",
+      "tone": "red"
+    }
+  ],
+  "branches": [
+    {
+      "title": "启动优化路线",
+      "detail": "利用 PIFE 与 allFunctionsCalledOnLoad 将首屏热函数推到后台急切编译",
+      "tone": "green"
+    },
+    {
+      "title": "内存止血路线",
+      "detail": "拆出顶层工厂函数、置空大局部引用、禁用直接 eval 切断共享 Context 链",
+      "tone": "amber"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "title": "源码基线",
+      "text": "Node.js v26.15.1 (V8 14.6.202.34, 8 B tagged)：Context 最小 32 B，箭头函数 56 B，PreparseData 省约 78.1% 内存。",
+      "tone": "blue"
+    }
+  ],
+  "note": "来源：Node.js v26.15.1 deps/v8/src/parsing/{scanner,parser,preparser,preparse-data}.cc 与 ast/scopes.cc；calc/05.py。"
+}

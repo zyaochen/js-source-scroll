@@ -1,0 +1,113 @@
+{
+  "type": "spacetime",
+  "title": "直接求值与共享上下文在多次刷新后引发堆内存线性失控",
+  "subtitle": "2 GiB 堆上限（可用余量 1,536 MiB）下链式共享 Context 失控路径与拆作用域止血路径时序对照",
+  "badge": "泄漏时序",
+  "width": 1160,
+  "lane_height": 96,
+  "nodes": [
+    {
+      "id": "req",
+      "label": "调度器",
+      "role": "60 次/分注册",
+      "tone": "blue",
+      "icon": "clock"
+    },
+    {
+      "id": "leak",
+      "label": "共享 Context 链",
+      "role": "2.00 MiB/轮",
+      "tone": "red",
+      "icon": "crash"
+    },
+    {
+      "id": "gc",
+      "label": "Orinoco GC",
+      "role": "根集强可达",
+      "tone": "amber",
+      "icon": "server"
+    },
+    {
+      "id": "fix",
+      "label": "拆分/置空修复",
+      "role": "96 B/轮",
+      "tone": "green",
+      "icon": "crown"
+    }
+  ],
+  "events": [
+    {
+      "node": "leak",
+      "t": 3.0,
+      "kind": "dot",
+      "label": "100 轮=200.01 MiB",
+      "tone": "amber"
+    },
+    {
+      "node": "leak",
+      "t": 6.2,
+      "kind": "dot",
+      "label": "500 轮=1000.05 MiB",
+      "tone": "red"
+    },
+    {
+      "node": "leak",
+      "t": 9.2,
+      "kind": "crash",
+      "label": "767 轮 (12.8 分) OOM",
+      "tone": "red"
+    },
+    {
+      "node": "fix",
+      "t": 9.2,
+      "kind": "dot",
+      "label": "768 轮仅 72.00 KiB",
+      "tone": "green"
+    }
+  ],
+  "messages": [
+    {
+      "from": "req",
+      "to": "leak",
+      "t1": 0.8,
+      "t2": 2.0,
+      "label": "共享作用域+直接eval",
+      "tone": "red"
+    },
+    {
+      "from": "gc",
+      "to": "leak",
+      "t1": 3.8,
+      "t2": 5.0,
+      "label": "Full GC 0 字节释放",
+      "tone": "amber",
+      "dashed": true
+    },
+    {
+      "from": "req",
+      "to": "fix",
+      "t1": 1.2,
+      "t2": 2.6,
+      "label": "顶层工厂+payload=null",
+      "tone": "green"
+    },
+    {
+      "from": "gc",
+      "to": "fix",
+      "t1": 5.6,
+      "t2": 7.0,
+      "label": "每轮回收 2.00 MiB",
+      "tone": "green"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "fix",
+      "t": 6.5,
+      "text": "修复效果：768 轮滞留从 1,536.08 MiB 降至 72.00 KiB（降幅 21,846.4 倍），消除老生代 OOM。",
+      "side": "bottom",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：calc/05.py 示意算例（2,048 MiB 堆上限 / 1,536 MiB 可用余量 / 每分钟 60 次链式注册）。"
+}

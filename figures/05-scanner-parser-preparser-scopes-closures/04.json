@@ -1,0 +1,90 @@
+{
+  "type": "state_machine",
+  "title": "共享函数在未编译与字节码间随六轮大回收流转",
+  "subtitle": "SharedFunctionInfo::trusted_function_data 与 age 字段驱动的懒编译和 Bytecode Flushing 流转",
+  "badge": "SFI 状态机",
+  "width": 1160,
+  "row_height": 175,
+  "states": [
+    {
+      "id": "uncomp_pre",
+      "label": "Uncompiled + Preparse",
+      "sub": "含 PreparseData，仅占约 24 B",
+      "row": 0,
+      "col": 0,
+      "tone": "slate",
+      "icon": "clock"
+    },
+    {
+      "id": "bytecode",
+      "label": "BytecodeArray (age=0)",
+      "sub": "消费 PreparseData 全解析，约 1024 B",
+      "row": 0,
+      "col": 1,
+      "tone": "blue",
+      "icon": "crown"
+    },
+    {
+      "id": "aging",
+      "label": "老化计数 (0 < age < 6)",
+      "sub": "每轮 Major GC 执行 MakeOlder(+1)",
+      "row": 1,
+      "col": 1,
+      "tone": "amber",
+      "icon": "server"
+    },
+    {
+      "id": "flushed",
+      "label": "Flushed (无 Preparse)",
+      "sub": "FlushBytecodeFromSFI 释放字节码",
+      "row": 1,
+      "col": 0,
+      "tone": "red",
+      "icon": "crash"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "uncomp_pre",
+      "to": "bytecode",
+      "label": "首次调用懒编译",
+      "tone": "blue",
+      "curve": -22
+    },
+    {
+      "from": "bytecode",
+      "to": "aging",
+      "label": "Major GC 未执行",
+      "tone": "amber",
+      "curve": 60
+    },
+    {
+      "from": "aging",
+      "to": "bytecode",
+      "label": "再次调用重置 age=0",
+      "tone": "green",
+      "curve": -60
+    },
+    {
+      "from": "aging",
+      "to": "flushed",
+      "label": "age >= 6 触发刷清",
+      "tone": "red",
+      "curve": 24
+    },
+    {
+      "from": "flushed",
+      "to": "bytecode",
+      "label": "冷函数复活重解析",
+      "tone": "purple",
+      "style": "dashed",
+      "curve": -30
+    }
+  ],
+  "guards_title": "Bytecode Flushing 守卫（flag-definitions.h & marking-visitor-inl.h）",
+  "guards": [
+    "默认 flush_bytecode = true、bytecode_old_age = 6、flush_baseline_code = false；字节码通常占 V8 堆约 15%",
+    "栈上活跃函数与年轻字节码按强指针追踪，仅当 age >= 6 且无活跃栈帧时通过自定义弱标记丢弃 BytecodeArray"
+  ],
+  "note": "来源：deps/v8/src/objects/{shared-function-info.tq,shared-function-info.cc} 与 heap/{mark-compact.cc,marking-visitor-inl.h}。"
+}

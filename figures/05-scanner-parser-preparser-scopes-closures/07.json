@@ -1,0 +1,151 @@
+{
+  "type": "log_tape",
+  "title": "单作用域仅建一份上下文对象并由所有同层闭包共享",
+  "subtitle": "Node.js v26.15.1 默认 64 位非压缩指针（kTaggedSize = 8 B）下 JSFunction 与 FunctionContext 布局",
+  "badge": "堆对象剖面",
+  "width": 1160,
+  "panels": [
+    {
+      "label": "(a) FunctionContext 堆对象：2 槽常规头 32 B + K 个捕获槽（含 eval 扩展槽则头 40 B）",
+      "replicas": [
+        {
+          "label": "常规 Context",
+          "role": "48 B (K=2)",
+          "icon": "server",
+          "tone": "blue",
+          "commit_idx": 5,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 0,
+              "cmd": "map (8B)",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 8,
+              "cmd": "len=4 (8B)",
+              "state": "committed"
+            },
+            {
+              "idx": 3,
+              "term": 16,
+              "cmd": "SCOPE_INFO",
+              "state": "committed"
+            },
+            {
+              "idx": 4,
+              "term": 24,
+              "cmd": "PREVIOUS",
+              "state": "committed"
+            },
+            {
+              "idx": 5,
+              "term": 32,
+              "cmd": "slot[2] big",
+              "state": "conflict"
+            },
+            {
+              "idx": 6,
+              "term": 40,
+              "cmd": "slot[3] prev",
+              "state": "conflict"
+            }
+          ]
+        },
+        {
+          "label": "Eval Context",
+          "role": "40+8K B",
+          "icon": "crash",
+          "tone": "red",
+          "commit_idx": 4,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 0,
+              "cmd": "map+len",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 16,
+              "cmd": "SCOPE_INFO",
+              "state": "committed"
+            },
+            {
+              "idx": 3,
+              "term": 24,
+              "cmd": "PREVIOUS",
+              "state": "committed"
+            },
+            {
+              "idx": 4,
+              "term": 32,
+              "cmd": "EXTENSION",
+              "state": "conflict"
+            },
+            {
+              "idx": 5,
+              "term": 40,
+              "cmd": "全量外层变量",
+              "state": "conflict"
+            }
+          ]
+        }
+      ],
+      "callout": "Context::SizeFor(len) = (2 + len) * 8 B；浏览器 4 B 压缩指针下对应减半（常规头 16 B、2 槽 24 B）"
+    },
+    {
+      "label": "(b) JSFunction 闭包对象：箭头函数 56 B / 常规函数 64 B，统一以 context 指针直指同层唯一 Context",
+      "replicas": [
+        {
+          "label": "JSFunction",
+          "role": "56 B / 64 B",
+          "icon": "crown",
+          "tone": "amber",
+          "commit_idx": 6,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 0,
+              "cmd": "JSObject 24B",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 24,
+              "cmd": "dispatch 8B",
+              "state": "committed"
+            },
+            {
+              "idx": 3,
+              "term": 32,
+              "cmd": "SFI (8B)",
+              "state": "committed"
+            },
+            {
+              "idx": 4,
+              "term": 40,
+              "cmd": "context *",
+              "state": "conflict"
+            },
+            {
+              "idx": 5,
+              "term": 48,
+              "cmd": "feedback",
+              "state": "committed"
+            },
+            {
+              "idx": 6,
+              "term": 56,
+              "cmd": "proto (opt)",
+              "state": "committed"
+            }
+          ]
+        }
+      ],
+      "callout": "同层闭包 A 与闭包 B 的 context 字段存储同一堆地址，只要 B 存活则槽内大对象永不可回收"
+    }
+  ],
+  "note": "来源：deps/v8/src/objects/{contexts.tq,contexts.h,js-function.tq,scope-info.tq}；calc/05.py。"
+}

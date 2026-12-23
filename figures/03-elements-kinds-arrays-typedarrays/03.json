@@ -1,0 +1,61 @@
+{
+  "type": "log_tape",
+  "title": "无盒装双精度数组免堆分配并用特制空洞值编码",
+  "subtitle": "FixedArray（Tagged/HeapNumber 盒装）与 FixedDoubleArray（原始 8 B IEEE 754 + 哨兵 NaN）对比",
+  "badge": "内存剖面",
+  "width": 1160,
+  "panels": [
+    {
+      "label": "(a) HOLEY_ELEMENTS：FixedArray 存 Tagged 指针，每个非 Smi 浮点额外分配 16 B HeapNumber（非压缩）",
+      "replicas": [
+        {
+          "label": "FixedArray",
+          "role": "hdr 16B + 8B/slot",
+          "icon": "server",
+          "tone": "amber",
+          "commit_idx": 4,
+          "entries": [
+            {"idx": 0, "term": 0, "cmd": "Smi(42)", "state": "committed"},
+            {"idx": 1, "term": 8, "cmd": "ptr->HN", "state": "normal"},
+            {"idx": 2, "term": 16, "cmd": "the_hole", "state": "conflict"},
+            {"idx": 3, "term": 24, "cmd": "ptr->Str", "state": "normal"},
+            {"idx": 4, "term": 32, "cmd": "undefined", "state": "committed"}
+          ]
+        },
+        {
+          "label": "HeapNumber",
+          "role": "16B (压缩 12B)",
+          "icon": "bolt",
+          "tone": "red",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 0, "term": 0, "cmd": "map(8B)", "state": "normal"},
+            {"idx": 1, "term": 8, "cmd": "3.14(8B)", "state": "normal"}
+          ]
+        }
+      ],
+      "callout": "100 万浮点退化为 HOLEY_ELEMENTS 时，仅 HeapNumber 就多占 16.00 MB 且新增 100 万 GC 追踪边"
+    },
+    {
+      "label": "(b) HOLEY_DOUBLE_ELEMENTS：FixedDoubleArray 直接平铺 8 B 原始双精度，零 GC 指针扫描",
+      "replicas": [
+        {
+          "label": "FixedDouble",
+          "role": "hdr 16B + 8B/slot",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 5,
+          "entries": [
+            {"idx": 0, "term": 0, "cmd": "42.0(f64)", "state": "committed"},
+            {"idx": 1, "term": 8, "cmd": "3.14(f64)", "state": "committed"},
+            {"idx": 2, "term": 16, "cmd": "0xFFF7FFFF..", "state": "conflict"},
+            {"idx": 3, "term": 24, "cmd": "0xFFF6FFFF..", "state": "ghost"},
+            {"idx": 4, "term": 32, "cmd": "-0.0(f64)", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "槽 2 为 kHoleNanInt64 (0xFFF7FFFF_FFF7FFFF)；槽 3 为 GN 默认开启 V8_ENABLE_UNDEFINED_DOUBLE 时的 kUndefinedNanInt64 (0xFFF6FFFF_FFF6FFFF)"
+    }
+  ],
+  "note": "来源：deps/v8/src/common/globals.h:2102-2121、deps/v8/src/objects/fixed-array-inl.h 与 calc/03.py。"
+}

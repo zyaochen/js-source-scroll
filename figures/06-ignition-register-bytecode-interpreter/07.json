@@ -1,0 +1,113 @@
+{
+  "type": "state_machine",
+  "title": "二元算术反馈格：单条位或合并且全程零写屏障",
+  "subtitle": "BinaryOperationFeedback 按位包含递增，仅向更宽泛类型单向滑落直至 kAny (0x1FF)",
+  "badge": "状态机涂鸦",
+  "row_height": 172,
+  "states": [
+    {
+      "id": "none",
+      "label": "kNone (0x0)",
+      "sub": "槽位初始 Smi::zero()",
+      "row": 0,
+      "col": 0,
+      "tone": "slate",
+      "icon": "zzz"
+    },
+    {
+      "id": "smi",
+      "label": "kSignedSmall (0x1)",
+      "sub": "Smi 输入且结果未溢出",
+      "row": 0,
+      "col": 1,
+      "tone": "green",
+      "icon": "bolt"
+    },
+    {
+      "id": "num",
+      "label": "kNumber (0xF)",
+      "sub": "含双精度浮点或安全整数(0x7)",
+      "row": 0,
+      "col": 2,
+      "tone": "blue",
+      "icon": "server"
+    },
+    {
+      "id": "odd",
+      "label": "NumberOrOddball (0x1F)",
+      "sub": "混入 true/false/null/undef",
+      "row": 1,
+      "col": 2,
+      "tone": "amber",
+      "icon": "clock"
+    },
+    {
+      "id": "str",
+      "label": "kString (0x80)",
+      "sub": "字符串拼接热路径",
+      "row": 1,
+      "col": 0,
+      "tone": "teal",
+      "icon": "server"
+    },
+    {
+      "id": "any",
+      "label": "kAny (0x1FF)",
+      "sub": "多态混杂退化为通用 Stub",
+      "row": 1,
+      "col": 1,
+      "tone": "red",
+      "icon": "crash"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "none",
+      "to": "smi",
+      "label": "OR 0x1",
+      "tone": "green",
+      "curve": -16
+    },
+    {
+      "from": "smi",
+      "to": "num",
+      "label": "溢出/浮点 OR 0xF",
+      "tone": "blue",
+      "curve": -16
+    },
+    {
+      "from": "num",
+      "to": "odd",
+      "label": "遇 Oddball OR 0x1F",
+      "tone": "amber",
+      "curve": 24
+    },
+    {
+      "from": "none",
+      "to": "str",
+      "label": "遇 String OR 0x80",
+      "tone": "teal",
+      "curve": -22
+    },
+    {
+      "from": "odd",
+      "to": "any",
+      "label": "混入对象/串 OR 0x1FF",
+      "tone": "red",
+      "curve": -18
+    },
+    {
+      "from": "str",
+      "to": "any",
+      "label": "混入数值/对象 OR 0x1FF",
+      "tone": "red",
+      "curve": 18
+    }
+  ],
+  "guards_title": "UpdateFeedback 零写屏障不变量（code-stub-assembler.cc）",
+  "guards": [
+    "相等短路：SmiOr 结果等于旧值即跳过写回，稳定热路径零内存写",
+    "纯 Smi 编码：StoreFeedbackVectorSlot 使用 SKIP_WRITE_BARRIER，零 GC 屏障开销"
+  ],
+  "note": "来源：deps/v8/src/common/globals.h、objects/type-hints.h 与 code-stub-assembler.cc。"
+}

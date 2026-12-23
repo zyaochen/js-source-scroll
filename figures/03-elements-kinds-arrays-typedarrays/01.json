@@ -1,0 +1,54 @@
+{
+  "type": "evolution_chain",
+  "title": "数组靠单向格、稀疏字典与堆外缓冲兼顾速度与安全",
+  "subtitle": "V8 14.6（Node.js v26.15.1）整数索引存储的三层架构与 42 种 ElementsKind 演进",
+  "badge": "全篇主线",
+  "width": 1180,
+  "cols": 3,
+  "steps": [
+    {
+      "era": "快路径核心",
+      "title": "6 态 Fast ElementsKind 格",
+      "problem": "JS 数组可在运行期混放整数、浮点、对象与空洞",
+      "breakthrough": "按 Smi / Double / Tagged 与 Packed / Holey 分离连续数组，消除逐槽拆箱",
+      "new_pain": "混入异构元素触发单向退化与数组搬迁，读洞须核查原型链",
+      "tone": "blue"
+    },
+    {
+      "era": "稀疏兜底",
+      "title": "NumberDictionary 哈希表",
+      "problem": "写超大下标如 a[10000]=1 若分配连续数组会浪费巨量空洞",
+      "breakthrough": "跨度 >=1024 或密度低于 3 倍字典成本时切换三槽开放寻址哈希表",
+      "new_pain": "密集数组误入字典导致内存膨胀 8 倍以上，且丧失连续偏移访问",
+      "tone": "amber"
+    },
+    {
+      "era": "原生二进制",
+      "title": "TypedArray 与堆外 BackingStore",
+      "problem": "JSArray 含对象头、GC 扫描与扩容拷贝，难以承载大块二进制与共享内存",
+      "breakthrough": "<=64 B 走堆内 ByteArray，大块走原生堆外 BackingStore 与虚拟页原地伸缩",
+      "new_pain": "自定义析构器若延迟回收会造成 RSS 与 heapUsed 严重背离",
+      "tone": "green"
+    }
+  ],
+  "branches": [
+    {
+      "title": "2025 逆向新路径",
+      "detail": "Array.prototype.fill 全量覆写时可逆向切回更优 ElementsKind",
+      "tone": "teal"
+    },
+    {
+      "title": "安全与沙箱红线",
+      "detail": "格推断漏标副作用或漏拦 the_hole 均可导致 JIT 类型混淆（CVE-2020-6418 / CVE-2023-3079）",
+      "tone": "red"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "title": "版本口径",
+      "text": "Node.js v26.15.1 默认 64 位非压缩指针（kTaggedSize=8 B），kElementsKindCount=42（含 Float16 与 RAB/GSAB）。",
+      "tone": "blue"
+    }
+  ],
+  "note": "来源：Node.js v26.15.1 deps/v8/src/objects/elements-kind.h、js-objects-inl.h、backing-store.cc 与 calc/03.py。"
+}

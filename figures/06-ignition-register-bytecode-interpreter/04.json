@@ -1,0 +1,144 @@
+{
+  "type": "log_tape",
+  "title": "解释器栈帧布局：六个固定槽同构对齐基线编译器",
+  "subtitle": "UnoptimizedFrameConstants 64 位栈帧布局与 x64/arm64 常驻硬件寄存器映射",
+  "badge": "栈帧剖面",
+  "panels": [
+    {
+      "label": "(a) InterpreterEntryTrampoline 建立的 64 位解释器栈帧（高地址参数 → 低地址局部寄存器）",
+      "replicas": [
+        {
+          "label": "Stack",
+          "role": "Unopt Frame",
+          "icon": "server",
+          "tone": "blue",
+          "commit_idx": 6,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 16,
+              "cmd": "a0..aN(参数)",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 8,
+              "cmd": "Ret+FP(16B)",
+              "state": "committed"
+            },
+            {
+              "idx": 3,
+              "term": 0,
+              "cmd": "Ctx+Fn+Argc",
+              "state": "committed"
+            },
+            {
+              "idx": 4,
+              "term": 0,
+              "cmd": "BytecodeArr",
+              "state": "committed"
+            },
+            {
+              "idx": 5,
+              "term": 0,
+              "cmd": "Smi(Off)/Cell",
+              "state": "committed"
+            },
+            {
+              "idx": 6,
+              "term": 0,
+              "cmd": "FeedbackVec",
+              "state": "committed"
+            },
+            {
+              "idx": 7,
+              "term": 0,
+              "cmd": "r0..r15(局部)",
+              "state": "uncommitted"
+            },
+            {
+              "idx": 8,
+              "term": 0,
+              "cmd": "r16..rK(临时)",
+              "state": "uncommitted"
+            }
+          ]
+        }
+      ],
+      "callout": "FP 上方 16 B + FP 下方 6 固定槽 48 B = 64 B；第 5 槽在 Ignition 存字节码偏移，切入 Sparkplug 复用存 FeedbackCell"
+    },
+    {
+      "label": "(b) 四大高频解释器状态常驻 CPU 物理寄存器（零栈访存热路径）",
+      "replicas": [
+        {
+          "label": "x64",
+          "role": "register-x64",
+          "icon": "bolt",
+          "tone": "green",
+          "commit_idx": 4,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "Acc=rax",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 2,
+              "cmd": "Offset=r9",
+              "state": "committed"
+            },
+            {
+              "idx": 3,
+              "term": 3,
+              "cmd": "BCArray=r12",
+              "state": "committed"
+            },
+            {
+              "idx": 4,
+              "term": 4,
+              "cmd": "DispTbl=r15",
+              "state": "committed"
+            }
+          ]
+        },
+        {
+          "label": "arm64",
+          "role": "register-arm64",
+          "icon": "bolt",
+          "tone": "teal",
+          "commit_idx": 4,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "Acc=x0",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 2,
+              "cmd": "Offset=x19",
+              "state": "committed"
+            },
+            {
+              "idx": 3,
+              "term": 3,
+              "cmd": "BCArray=x20",
+              "state": "committed"
+            },
+            {
+              "idx": 4,
+              "term": 4,
+              "cmd": "DispTbl=x21",
+              "state": "committed"
+            }
+          ]
+        }
+      ],
+      "callout": "字节码偏移自 BytecodeArray::kHeaderSize - kHeapObjectTag 起算，单条 [r12 + r9] 即可取指"
+    }
+  ],
+  "note": "来源：deps/v8/src/execution/frame-constants.h、builtins/x64/builtins-x64.cc 与 register-{x64,arm64}.h。"
+}

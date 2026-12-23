@@ -1,0 +1,34 @@
+{
+  "type": "quorum_ring",
+  "mode": "quorum",
+  "title": "三起真实事故的引用链拓扑：反馈向量滞留与冲刷错配",
+  "subtitle": "分别对应无界字典缓存泄漏(#67505)、强根列表钉死(#44364)与冷字节码误清(Bytenode#41)",
+  "badge": "事故拓扑",
+  "body_height": 470,
+  "nodes": [
+    {"id": "fv", "label": "FeedbackVector", "tag": "类型与缓存载体", "angle": -90, "tone": "blue", "icon": "crown"},
+    {"id": "dict", "label": "SimpleNameDict", "tag": "#67505 无界强引用", "angle": -18, "tone": "red", "icon": "crash"},
+    {"id": "prof", "label": "ProfilingRoots", "tag": "#44364 强根列表", "angle": 54, "tone": "red", "icon": "crash"},
+    {"id": "sfi", "label": "SharedFuncInfo", "tag": "age=6 触发冲刷", "angle": 126, "tone": "amber", "icon": "clock"},
+    {"id": "dummy", "label": "Dummy Source", "tag": "Bytenode#41 重解析", "angle": 198, "tone": "purple", "icon": "zzz"}
+  ],
+  "groups": [
+    {"label": "缓存泄漏 (#67505)", "members": ["fv", "dict"], "tone": "red"},
+    {"label": "覆盖率钉死 (#44364)", "members": ["fv", "prof", "sfi"], "tone": "amber"},
+    {"label": "冲刷重解析 (#41)", "members": ["sfi", "dummy"], "tone": "purple"}
+  ],
+  "edges": [
+    {"from": "fv", "to": "dict", "label": "kStringAddAndInternalize", "tone": "red", "curve": 14},
+    {"from": "prof", "to": "fv", "label": "AddToVectorsForProfiling", "tone": "amber", "curve": -16},
+    {"from": "fv", "to": "sfi", "label": "强引 SFI -> Script", "tone": "blue", "curve": 14},
+    {"from": "sfi", "to": "dummy", "label": "Flush -> CompileLazy", "tone": "purple", "dashed": true, "curve": -14}
+  ],
+  "side_notes": [
+    {
+      "title": "共性根因",
+      "text": "FeedbackVector 与 BytecodeArray 既不是纯临时对象也不是永久代码：强根或无界缓存会拖爆堆，过早冲刷又会击穿依赖缓存字节码的运行假设。",
+      "tone": "blue"
+    }
+  ],
+  "note": "来源：nodejs/node#67505、nodejs/node#44364 与 bytenode/bytenode#41。"
+}

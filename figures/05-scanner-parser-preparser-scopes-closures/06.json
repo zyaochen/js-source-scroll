@@ -1,0 +1,73 @@
+{
+  "type": "decision_tree",
+  "title": "作用域分析按跨函数引用与动态求值决定变量驻栈或入堆",
+  "subtitle": "Scope::Lookup、MustAllocateInContext 与 AllocateVariablesRecursively 的逃逸判定树",
+  "badge": "逃逸判定",
+  "width": 1180,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "是否为 kTemporary 编译器临时变量？"
+    },
+    {
+      "id": "o_stack",
+      "kind": "recommend",
+      "label": "留在 Ignition 栈帧（LOCAL / PARAMETER）",
+      "detail": "函数返回即随栈帧销毁，零堆分配开销，无闭包共享风险",
+      "tone": "green"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "是否满足跨函数引用、catch/顶层词法或内层含直接 eval？"
+    },
+    {
+      "id": "o_ctx",
+      "kind": "recommend",
+      "label": "强制逃逸至堆 Context（CONTEXT 槽）",
+      "detail": "AllocateHeapSlot 分配槽位；仅当槽数 <= 2 时可启用 40 B ContextCell 常量/数值优化",
+      "tone": "amber"
+    },
+    {
+      "id": "o_ext",
+      "kind": "antipattern",
+      "label": "危险升级：sloppy eval 附加 EXTENSION 槽且全量逃逸",
+      "detail": "MIN_CONTEXT_EXTENDED_SLOTS=3（头 40 B），外层全部具名变量被迫标 is_used 并入堆",
+      "tone": "red"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "o_stack",
+      "label": "是（必驻栈）",
+      "tone": "green"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "否（继续判定）",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "o_stack",
+      "label": "均不满足",
+      "tone": "green"
+    },
+    {
+      "from": "q2",
+      "to": "o_ctx",
+      "label": "跨函数 / 词法捕获",
+      "tone": "amber"
+    },
+    {
+      "from": "o_ctx",
+      "to": "o_ext",
+      "label": "含直接 eval / with",
+      "tone": "red"
+    }
+  ],
+  "note": "来源：deps/v8/src/ast/scopes.cc (Lookup, MustAllocate, MustAllocateInContext, AllocateVariablesRecursively)；calc/05.py。"
+}

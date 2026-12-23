@@ -1,0 +1,80 @@
+{
+  "type": "decision_tree",
+  "title": "解析器按启发式与编译提示将函数分流至急切或懒解析",
+  "subtitle": "Parser::ParseFunctionLiteral 与 SkipFunction 在源码首扫阶段的四层分叉路径",
+  "badge": "双轨决策",
+  "width": 1180,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "是否允许懒解析且无急切编译提示（PIFE / 魔法注释）？"
+    },
+    {
+      "id": "o_eager",
+      "kind": "recommend",
+      "label": "急切 Full Parse + 生成字节码",
+      "detail": "(function(){})、!function(){} 或 //# allFunctionsCalledOnLoad 命中，一次建 AST 编译",
+      "tone": "blue"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "外层是否已有现成 ConsumedPreparseData？"
+    },
+    {
+      "id": "o_seek",
+      "kind": "recommend",
+      "label": "O(1) SeekForward 直接越过函数体",
+      "detail": "读取起止偏移与语言模式，调用 scanner()->SeekForward(end_position - 1) 零重扫跳过",
+      "tone": "green"
+    },
+    {
+      "id": "o_pre",
+      "kind": "recommend",
+      "label": "PreParser 临时 Zone 预解析并落盘",
+      "detail": "在 preparser_zone_ 扫描语法与外层变量，按每变量 2 bit 写 PreparseData 后立即释放 Zone",
+      "tone": "amber"
+    },
+    {
+      "id": "warn",
+      "kind": "antipattern",
+      "label": "反模式：全站滥加 //# allFunctionsCalledOnLoad",
+      "detail": "迫使 80% 启动冷函数全量建 AST 与字节码，10,000 函数包内存从 2.14 MiB 增至 9.77 MiB",
+      "tone": "red"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "o_eager",
+      "label": "否（命中急切）",
+      "tone": "blue"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "是（走 SkipFunction）",
+      "tone": "amber"
+    },
+    {
+      "from": "q2",
+      "to": "o_seek",
+      "label": "已有缓存",
+      "tone": "green"
+    },
+    {
+      "from": "q2",
+      "to": "o_pre",
+      "label": "首次预解析",
+      "tone": "amber"
+    },
+    {
+      "from": "o_eager",
+      "to": "warn",
+      "label": "过度急切警示",
+      "tone": "red"
+    }
+  ],
+  "note": "来源：deps/v8/src/parsing/{parser.cc,parser-base.h,scanner.cc,preparse-data.cc}；calc/05.py。"
+}

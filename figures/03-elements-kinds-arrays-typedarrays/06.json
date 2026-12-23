@@ -1,0 +1,76 @@
+{
+  "type": "log_tape",
+  "title": "小定型数组走堆内字节数组，取缓冲才迁堆外",
+  "subtitle": "JSTypedArray（kMaxSizeInHeap=64 B）双态布局与无分支 DataPtr() 统一加法寻址（全 64 位非压缩口径）",
+  "badge": "双态布局",
+  "width": 1180,
+  "panels": [
+    {
+      "label": "(a) 堆内态（byteLength <= 64 B，未访问 .buffer）：零 malloc，数据存 V8 新生代 ByteArray",
+      "replicas": [
+        {
+          "label": "JSTypedArray",
+          "role": "104 B (压缩 76 B)",
+          "icon": "crown",
+          "tone": "blue",
+          "commit_idx": 5,
+          "entries": [
+            {"idx": 0, "term": 0, "cmd": "hdr+buf(40B)", "state": "committed"},
+            {"idx": 1, "term": 40, "cmd": "flags+off/len", "state": "committed"},
+            {"idx": 2, "term": 64, "cmd": "raw_len(8B)", "state": "committed"},
+            {"idx": 3, "term": 72, "cmd": "ext_ptr=16", "state": "normal"},
+            {"idx": 4, "term": 80, "cmd": "base->ByteArr", "state": "committed"},
+            {"idx": 5, "term": 88, "cmd": "2x embed(16B)", "state": "committed"}
+          ]
+        },
+        {
+          "label": "ByteArray",
+          "role": "V8 新生代堆内",
+          "icon": "bolt",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 0, "term": 0, "cmd": "map+len(16B)", "state": "committed"},
+            {"idx": 1, "term": 16, "cmd": "payload<=64B", "state": "committed"},
+            {"idx": 2, "term": 48, "cmd": "buf=emptyAB", "state": "ghost"}
+          ]
+        }
+      ],
+      "callout": "DataPtr() = external_pointer + static_cast<Tagged_t>(base_pointer) = 16 + ByteArray*（压缩下 ext_ptr 预加 cage_base）"
+    },
+    {
+      "label": "(b) 堆外态（>64 B 或首次访问 .buffer 触发 GetBuffer）：memcpy 至 BackingStore 并清零 base_pointer",
+      "replicas": [
+        {
+          "label": "JSTypedArray",
+          "role": "104 B",
+          "icon": "crown",
+          "tone": "amber",
+          "commit_idx": 5,
+          "entries": [
+            {"idx": 0, "term": 0, "cmd": "elements=empty", "state": "ghost"},
+            {"idx": 1, "term": 32, "cmd": "buf->JSAB(96B)", "state": "committed"},
+            {"idx": 2, "term": 64, "cmd": "raw_len(8B)", "state": "committed"},
+            {"idx": 3, "term": 72, "cmd": "ext_ptr=raw*", "state": "committed"},
+            {"idx": 4, "term": 80, "cmd": "base=Smi(0)", "state": "conflict"},
+            {"idx": 5, "term": 88, "cmd": "2x embed(16B)", "state": "committed"}
+          ]
+        },
+        {
+          "label": "BackingStore",
+          "role": "C++ 原生堆外",
+          "icon": "server",
+          "tone": "teal",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 0, "term": 0, "cmd": "raw bytes[N]", "state": "committed"},
+            {"idx": 1, "term": 8, "cmd": "ABExtension", "state": "committed"},
+            {"idx": 2, "term": 16, "cmd": "Sweeper 链", "state": "normal"}
+          ]
+        }
+      ],
+      "callout": "GetBuffer() 以 ReleaseStore 置 base_pointer=0，同样走 ext_ptr + 0 单次加法；原 ByteArray 留待新生代 GC 回收"
+    }
+  ],
+  "note": "来源：deps/v8/src/objects/js-array-buffer.{tq,h,inl.h,cc}、typed-array-createtypedarray.tq 与 calc/03.py。"
+}

@@ -1,0 +1,32 @@
+{
+  "type": "spacetime",
+  "title": "读空洞沿原型链回溯并靠全局守卫单元防劣化",
+  "subtitle": "HOLEY_* 数组读取空洞槽位时，NoElementsProtector 完好与被击穿后的两条路径对比",
+  "badge": "执行时序",
+  "width": 1160,
+  "lane_height": 96,
+  "nodes": [
+    {"id": "jit", "label": "Maglev/Turboshaft", "role": "数组读取点", "tone": "blue", "icon": "bolt"},
+    {"id": "store", "label": "FixedArray", "role": "HOLEY 存储", "tone": "amber", "icon": "server"},
+    {"id": "prot", "label": "NoElementsProtector", "role": "Isolate PropertyCell", "tone": "green", "icon": "crown"},
+    {"id": "proto", "label": "Array/Object.proto", "role": "原型链回溯", "tone": "red", "icon": "crash"}
+  ],
+  "events": [
+    {"node": "store", "t": 1.8, "kind": "dot", "label": "命中 the_hole", "tone": "amber"},
+    {"node": "prot", "t": 3.5, "kind": "commit", "label": "Cell==1 完好: 直返 undefined", "pos": "above", "tone": "green"},
+    {"node": "proto", "t": 5.8, "kind": "crash", "label": "污染 Array.prototype[2]=99", "tone": "red"},
+    {"node": "prot", "t": 7.0, "kind": "dot", "label": "Cell->0 永久失效+Lazy Deopt", "pos": "above", "tone": "red"},
+    {"node": "jit", "t": 9.0, "kind": "dot", "label": "逐级查原型链返回 99", "tone": "red"}
+  ],
+  "messages": [
+    {"from": "jit", "to": "store", "t1": 0.7, "t2": 1.6, "label": "load arr[2] (HOLEY)", "mono": true, "tone": "blue"},
+    {"from": "store", "to": "prot", "t1": 2.2, "t2": 3.2, "label": "IsNoElementsIntact()", "mono": true, "tone": "green"},
+    {"from": "prot", "to": "jit", "t1": 3.8, "t2": 4.6, "label": "快路径返回 undefined", "tone": "green"},
+    {"from": "proto", "to": "prot", "t1": 6.0, "t2": 6.8, "label": "InvalidateNoElements()", "mono": true, "tone": "red"},
+    {"from": "jit", "to": "proto", "t1": 7.5, "t2": 8.6, "label": "慢路径查 Array.proto -> Object.proto", "style": "dashed", "tone": "red"}
+  ],
+  "callouts": [
+    {"node": "prot", "t": 4.9, "text": "NoElementsProtector 为 Isolate 级一次性守卫：一旦失效永不恢复，全进程所有 HOLEY 数组读取同步降速。", "side": "bottom", "tone": "red"}
+  ],
+  "note": "来源：deps/v8/src/execution/protectors.{h,cc} 与 deps/v8/src/objects/elements.cc。"
+}

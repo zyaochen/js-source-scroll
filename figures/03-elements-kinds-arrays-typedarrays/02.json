@@ -1,0 +1,35 @@
+{
+  "type": "state_machine",
+  "title": "六态快数组只沿格向下迁移，全量填充才可逆转",
+  "subtitle": "V8 14.6 Fast ElementsKind 偏序格（elements-kind.cc）：实线零拷贝换 Map，虚线重分配底层数组",
+  "badge": "状态转换",
+  "width": 1160,
+  "row_height": 155,
+  "states": [
+    {"id": "psmi", "label": "PACKED_SMI", "sub": "FixedArray 仅存 Smi", "row": 0, "col": 0, "tone": "green", "icon": "crown"},
+    {"id": "pdbl", "label": "PACKED_DOUBLE", "sub": "FixedDoubleArray 8B 浮点", "row": 0, "col": 1, "tone": "blue", "icon": "bolt"},
+    {"id": "pobj", "label": "PACKED_ELEMENTS", "sub": "FixedArray 任意 Tagged", "row": 0, "col": 2, "tone": "amber"},
+    {"id": "hsmi", "label": "HOLEY_SMI", "sub": "Smi + the_hole 根指针", "row": 1, "col": 0, "tone": "slate"},
+    {"id": "hdbl", "label": "HOLEY_DOUBLE", "sub": "8B 浮点 + kHoleNanInt64", "row": 1, "col": 1, "tone": "amber"},
+    {"id": "hobj", "label": "HOLEY_ELEMENTS", "sub": "Tagged + the_hole 终态", "row": 1, "col": 2, "tone": "red", "icon": "crash"}
+  ],
+  "transitions": [
+    {"from": "psmi", "to": "pdbl", "label": "写入小数 (重分配)", "style": "dashed", "tone": "blue"},
+    {"from": "pdbl", "to": "pobj", "label": "写字符串/对象 (盒装)", "style": "dashed", "tone": "amber"},
+    {"from": "psmi", "to": "pobj", "label": "直接写对象 (仅换 Map)", "style": "solid", "tone": "amber", "curve": -38},
+    {"from": "psmi", "to": "hsmi", "label": "delete / new Array(n)", "style": "solid", "tone": "slate"},
+    {"from": "pdbl", "to": "hdbl", "label": "引入空洞 (仅换 Map)", "style": "solid", "tone": "amber"},
+    {"from": "pobj", "to": "hobj", "label": "引入空洞 (仅换 Map)", "style": "solid", "tone": "red"},
+    {"from": "hsmi", "to": "hdbl", "label": "写入小数 (重分配)", "style": "dashed", "tone": "blue"},
+    {"from": "hdbl", "to": "hobj", "label": "写对象 (盒装)", "style": "dashed", "tone": "red"},
+    {"from": "hsmi", "to": "hobj", "label": "写对象 (仅换 Map)", "style": "solid", "tone": "red", "curve": 38},
+    {"from": "hobj", "to": "psmi", "label": "fill(0) 全量覆写 (2025)", "style": "dashed", "tone": "teal", "curve": 62}
+  ],
+  "guards_title": "格转换硬不变量（elements-kind.h / builtins-array.cc）",
+  "guards": [
+    "常规读写满足 IsMoreGeneralElementsKindTransition 单调向下，绝不自行回到更窄或更紧凑的形态",
+    "IsSimpleMapChangeTransition 仅对 PACKED->HOLEY 与 SMI->OBJECT 成立，无需搬移底层 FixedArray",
+    "2025 年 V8 785a0f64 新增特例：仅当 Array.prototype.fill 满足 start==0 && end==length 且使用初始 JSArray Map 时可逆向重置"
+  ],
+  "note": "来源：deps/v8/src/objects/elements-kind.{h,cc}、deps/v8/src/builtins/builtins-array.cc。"
+}

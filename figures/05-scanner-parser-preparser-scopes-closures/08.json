@@ -1,0 +1,110 @@
+{
+  "type": "quorum_ring",
+  "mode": "quorum",
+  "title": "无关闭包借共享上下文与前驱链把两兆负载永久钉堆",
+  "subtitle": "单作用域共享 Context 如何连带保活无关变量、串联历史帧并击穿 WeakRef 与 FinalizationRegistry",
+  "badge": "保留拓扑",
+  "width": 1160,
+  "body_height": 470,
+  "nodes": [
+    {
+      "id": "root",
+      "label": "GC Root",
+      "tag": "事件/全局句柄",
+      "angle": -90,
+      "tone": "blue",
+      "icon": "crown"
+    },
+    {
+      "id": "live_fn",
+      "label": "存活闭包 B",
+      "tag": "56 B 不读大对象",
+      "angle": -18,
+      "tone": "amber",
+      "icon": "server"
+    },
+    {
+      "id": "ctx",
+      "label": "共享 Context",
+      "tag": "48 B 同层唯一",
+      "angle": 54,
+      "tone": "red",
+      "icon": "crash"
+    },
+    {
+      "id": "big",
+      "label": "2 MiB 负载",
+      "tag": "仅死闭包 A 引用",
+      "angle": 126,
+      "tone": "red",
+      "icon": "server"
+    },
+    {
+      "id": "prev",
+      "label": "前驱 Context",
+      "tag": "历史链 / Room",
+      "angle": 198,
+      "tone": "purple",
+      "icon": "clock"
+    }
+  ],
+  "groups": [
+    {
+      "label": "业务以为仅保活 96 B",
+      "members": [
+        "root",
+        "live_fn"
+      ],
+      "tone": "blue"
+    },
+    {
+      "label": "实际强引用滞留 2,097,256 B",
+      "members": [
+        "live_fn",
+        "ctx",
+        "big",
+        "prev"
+      ],
+      "tone": "red"
+    }
+  ],
+  "edges": [
+    {
+      "from": "root",
+      "to": "live_fn",
+      "label": "强引用回调",
+      "tone": "blue",
+      "curve": 14
+    },
+    {
+      "from": "live_fn",
+      "to": "ctx",
+      "label": "fn.context",
+      "tone": "red",
+      "curve": 14
+    },
+    {
+      "from": "ctx",
+      "to": "big",
+      "label": "slot[2] 强指针",
+      "tone": "red",
+      "curve": 14
+    },
+    {
+      "from": "ctx",
+      "to": "prev",
+      "label": "PREVIOUS / slot[3]",
+      "tone": "purple",
+      "dashed": true,
+      "curve": 16
+    }
+  ],
+  "side_notes": [
+    {
+      "title": "为何击穿 WeakRef",
+      "text": "若 WeakRef 包装函数与读取 this 的兄弟闭包同处构造函数，this 进入共享 Context，WeakRef 回调仍强引用宿主，放大比达 21,846.4 倍。",
+      "tone": "red"
+    }
+  ],
+  "note": "来源：LiveKit #2008/#2222、Meteor #1157 与 calc/05.py（每轮 2,097,256 B vs 96 B）。"
+}
