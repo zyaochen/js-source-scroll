@@ -1,0 +1,42 @@
+{
+  "type": "matrix_diff",
+  "title": "【示意】50 万 req/s 网关热循环：逃逸对比标量替换资源开销",
+  "subtitle": "Node.js 64 位非压缩下每请求 8 个 56 B 临时对象（400 万对象/s），数据见 calc/09.py",
+  "badge": "算例对照",
+  "width": 1180,
+  "name_col_width": 190,
+  "name_col_title": "运行方案",
+  "columns": [
+    "单对象堆大小",
+    "新生代分配速率",
+    "16 MiB 半空间频率",
+    "单核 Minor GC 占比"
+  ],
+  "rows": [
+    {
+      "name": "对象逃逸（未内联）",
+      "subtitle": "堆上 AllocateOp",
+      "badge": "高 GC 压力",
+      "tone": "red",
+      "cells": [
+        "56 B（24 B 头+4 槽）",
+        "213.62 MiB/s",
+        "13.35 次 Scavenge/s",
+        "约 2.40%（按 1.8 ms 算例）"
+      ]
+    },
+    {
+      "name": "标量替换成功",
+      "subtitle": "4 个 CPU 寄存器",
+      "badge": "零分配",
+      "tone": "green",
+      "cells": [
+        "0 B（已拆解）",
+        "0.00 MiB/s",
+        "0 次 Scavenge/s",
+        "0.00%（仅 Deopt 物化）"
+      ]
+    }
+  ],
+  "note": "注：以上为按 V8 14.6 对象头尺寸与 16 MiB 半空间模型构造的示意算例，可由 calc/09.py 完整复算。"
+}

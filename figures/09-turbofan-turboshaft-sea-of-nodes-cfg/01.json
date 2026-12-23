@@ -1,0 +1,37 @@
+{
+  "type": "evolution_chain",
+  "title": "V8 顶层编译器三代演进：Crankshaft 到 SoN 再回 CFG",
+  "width": 1240,
+  "steps": [
+    {
+      "era": "2010–2017",
+      "title": "Crankshaft (Hydrogen)",
+      "problem": "单层 AST 直接优化，不支持 try/catch 与 ES6 新语法",
+      "breakthrough": "基于 CFG SSA 的 Hydrogen IR，引入推测类型反馈",
+      "new_pain": "每增新语法须重写多处后端，优化器与语言解耦失败",
+      "tone": "amber"
+    },
+    {
+      "era": "2017–2023",
+      "title": "TurboFan (Sea-of-Nodes)",
+      "problem": "需要统一支撑 JS、Wasm 与 CSA 内建函数的分层降低管线",
+      "breakthrough": "借鉴 HotSpot C2 的 Sea-of-Nodes 图与精细 Typer 区间推导",
+      "new_pain": "JS 副作用锁死效果链，L1D 失配 3x–7x，调度与安全维护极难",
+      "tone": "blue"
+    },
+    {
+      "era": "2023–2026",
+      "title": "Turboshaft (线性 CFG)",
+      "problem": "SoN 编译慢且破坏 Wasm 原有调度，图遍历缓存局部性极差",
+      "breakthrough": "8 B 连续槽 OperationBuffer + 多 Reducer 单遍复制融合，编译提速约 2x",
+      "new_pain": "V8 14.6 JS 后端全切 Turboshaft；前端正经 --turbolev 迈向 Maglev",
+      "tone": "green"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "text": "来源：V8 官方博文 Leaving the Sea of Nodes (2025) 与 Node.js v26.15.1 deps/v8/src/compiler/pipeline.cc:781-806。",
+      "tone": "purple"
+    }
+  ]
+}

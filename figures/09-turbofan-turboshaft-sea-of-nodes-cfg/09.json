@@ -1,0 +1,80 @@
+{
+  "type": "decision_tree",
+  "title": "热函数未能标量替换或消除越界检查时的排障决策树",
+  "subtitle": "先分清卡在逃逸分析还是 Typer 值域推导，再定点消除破坏条件",
+  "badge": "排障决策",
+  "width": 1180,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "热点瓶颈表现为高 Minor GC 分配还是循环内分支/装箱？"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "--trace-turbo-escape 显示对象逃出未内联调用？"
+    },
+    {
+      "id": "r1",
+      "kind": "recommend",
+      "label": "收口单态形状提升内联命中",
+      "detail": "让被调函数内联进同一编译单元，使 EscapeAnalysis 看全生命周期",
+      "tone": "green"
+    },
+    {
+      "id": "r2",
+      "kind": "recommend",
+      "label": "拆离闭包/全局缓存或改传标量",
+      "detail": "避免跨异常、异步回调或共享 Context 强制触发堆上物化",
+      "tone": "amber"
+    },
+    {
+      "id": "r3",
+      "kind": "recommend",
+      "label": "收紧 Int32 与 PACKED 数组类型",
+      "detail": "缓存 arr.length 并规避 -0/NaN 混入，帮助 Typer 闭合区间触发 BCE",
+      "tone": "blue"
+    },
+    {
+      "id": "w1",
+      "kind": "antipattern",
+      "label": "反模式：盲目调大 --max-inlined-bytecode-size",
+      "detail": "过度内联会撑爆 IR 节点数、拖慢编译并放大去优化爆炸半径",
+      "tone": "red"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "高分配率",
+      "tone": "amber"
+    },
+    {
+      "from": "q1",
+      "to": "r3",
+      "label": "循环检查/装箱",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "r1",
+      "label": "是（未内联）",
+      "tone": "green"
+    },
+    {
+      "from": "q2",
+      "to": "r2",
+      "label": "否（闭包/全局）",
+      "tone": "amber"
+    },
+    {
+      "from": "r1",
+      "to": "w1",
+      "label": "误用警示",
+      "tone": "red"
+    }
+  ],
+  "note": "来源：deps/v8/src/flags/flag-definitions.h 与 deps/v8/src/compiler/pipeline.cc。"
+}

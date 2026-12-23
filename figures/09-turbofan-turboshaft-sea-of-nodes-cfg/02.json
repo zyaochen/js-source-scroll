@@ -1,0 +1,77 @@
+{
+  "type": "log_tape",
+  "title": "单节点内存压缩 5.33 倍：SoN 128 B 对比 Turboshaft 24 B",
+  "subtitle": "典型 3 输入 IR 操作的 64 位布局对照（node.h vs turboshaft/graph.h）",
+  "badge": "内存剖面",
+  "width": 1160,
+  "panels": [
+    {
+      "label": "(a) Sea-of-Nodes Node：32 B 头 + 3 组 32 B Input/Use 双向链，共 128 B 散布堆内存",
+      "replicas": [
+        {
+          "label": "SoN Node",
+          "role": "128 B/op",
+          "tone": "amber",
+          "entries": [
+            {
+              "idx": 1,
+              "term": "32B",
+              "cmd": "Node 头",
+              "state": "conflict"
+            },
+            {
+              "idx": 2,
+              "term": "32B",
+              "cmd": "In0+Use",
+              "state": "conflict"
+            },
+            {
+              "idx": 3,
+              "term": "32B",
+              "cmd": "In1+Use",
+              "state": "conflict"
+            },
+            {
+              "idx": 4,
+              "term": "32B",
+              "cmd": "In2+Use",
+              "state": "conflict"
+            }
+          ]
+        }
+      ],
+      "callout": "10,000 节点占 1,250.0 KiB（1.22 MiB），32 KiB L1D 仅容纳 256 个节点"
+    },
+    {
+      "label": "(b) Turboshaft Operation：8 B 头 + 3×4 B OpIndex，共 3 个 8 B 连续槽 = 24 B",
+      "replicas": [
+        {
+          "label": "TS Op",
+          "role": "24 B/op",
+          "tone": "green",
+          "entries": [
+            {
+              "idx": 1,
+              "term": "8B",
+              "cmd": "Op 头",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": "8B",
+              "cmd": "Idx0+1",
+              "state": "committed"
+            },
+            {
+              "idx": 3,
+              "term": "8B",
+              "cmd": "Idx2+Pad",
+              "state": "committed"
+            }
+          ]
+        }
+      ],
+      "callout": "10,000 节点仅占 234.4 KiB（0.23 MiB），32 KiB L1D 可容纳 1,365 个节点（5.33x）"
+    }
+  ]
+}

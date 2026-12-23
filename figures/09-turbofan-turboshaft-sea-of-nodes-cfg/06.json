@@ -1,0 +1,97 @@
+{
+  "type": "quorum_ring",
+  "mode": "quorum",
+  "title": "逃逸分析双防线：VirtualObject 标量替换与去优化按需物化",
+  "subtitle": "前端 EscapeAnalysis 与后端 LateEscapeAnalysis 协同消灭未逃逸临时堆对象",
+  "badge": "逃逸边界",
+  "width": 1160,
+  "body_height": 440,
+  "nodes": [
+    {
+      "id": "n1",
+      "label": "EscapeAnalysis",
+      "tag": "前端不动点",
+      "angle": -90,
+      "tone": "blue"
+    },
+    {
+      "id": "n2",
+      "label": "VirtualObject",
+      "tag": "字段拆寄存器",
+      "angle": -18,
+      "tone": "green"
+    },
+    {
+      "id": "n3",
+      "label": "ObjectState",
+      "tag": "Deopt 才物化",
+      "angle": 54,
+      "tone": "amber"
+    },
+    {
+      "id": "n4",
+      "label": "LateEscape",
+      "tag": "删死 AllocateOp",
+      "angle": 126,
+      "tone": "green"
+    },
+    {
+      "id": "n5",
+      "label": "逃逸破功点",
+      "tag": "全局/未内联调用",
+      "angle": 198,
+      "tone": "red"
+    }
+  ],
+  "groups": [
+    {
+      "label": "零堆分配路径",
+      "members": [
+        "n1",
+        "n2",
+        "n4"
+      ],
+      "tone": "green"
+    },
+    {
+      "label": "退回堆分配路径",
+      "members": [
+        "n3",
+        "n5"
+      ],
+      "tone": "red"
+    }
+  ],
+  "edges": [
+    {
+      "from": "n1",
+      "to": "n2",
+      "label": "虚拟化",
+      "tone": "green",
+      "curve": 14
+    },
+    {
+      "from": "n2",
+      "to": "n3",
+      "label": "保快照",
+      "tone": "amber",
+      "curve": 14
+    },
+    {
+      "from": "n5",
+      "to": "n1",
+      "label": "标逃逸",
+      "tone": "red",
+      "dashed": true,
+      "curve": -16
+    }
+  ],
+  "side_notes": [
+    {
+      "title": "双层接力",
+      "text": "前端拆散 JSObject 字段；后端 LateEscapeAnalysis 清理降低后残余死 AllocateOp，避免无用新生代分配。",
+      "tone": "purple"
+    }
+  ],
+  "note": "来源：deps/v8/src/compiler/escape-analysis.{h,cc} 与 turboshaft/late-escape-analysis-reducer.cc。"
+}

@@ -1,0 +1,57 @@
+{
+  "type": "matrix_diff",
+  "title": "Turboshaft 多 Reducer 融合对比传统 Sea-of-Nodes 分趟优化",
+  "subtitle": "通过 append-only 数组与单遍 CopyingPhase 将 15 次独立图遍历压减至 2 遍",
+  "badge": "架构对照",
+  "width": 1220,
+  "name_col_width": 180,
+  "name_col_title": "架构维度",
+  "columns": [
+    "传统 Sea-of-Nodes 分趟",
+    "Turboshaft CopyingPhase 融合",
+    "工程收益"
+  ],
+  "rows": [
+    {
+      "name": "IR 内存布局",
+      "subtitle": "缓存局部性",
+      "tone": "blue",
+      "cells": [
+        "Zone 离散分配 Node + Use 双向链",
+        "8 B OperationStorageSlot 连续数组",
+        "单节点缩小 5.33x"
+      ]
+    },
+    {
+      "name": "15 项后端优化",
+      "subtitle": "遍历次数",
+      "tone": "green",
+      "cells": [
+        "15 趟独立遍历与原地改链",
+        "2 遍复制（9 + 6 Reducer 融合栈）",
+        "图遍历次数降 7.5x"
+      ]
+    },
+    {
+      "name": "L1D 缓存失配",
+      "subtitle": "编译耗时",
+      "tone": "green",
+      "cells": [
+        "随机跳指针导致高频缓存失配",
+        "顺序线性扫描触发硬件预取",
+        "L1D 失配降 3x–7x，编译快 ~2x"
+      ]
+    },
+    {
+      "name": "副作用顺序",
+      "subtitle": "可维护性",
+      "tone": "amber",
+      "cells": [
+        "手维护 Effect/Control 链易漏边",
+        "块内天然有序 + OpEffects 位掩码",
+        "降低调度与内存破坏漏洞面"
+      ]
+    }
+  ],
+  "note": "来源：deps/v8/src/compiler/turboshaft/{optimize-phase.cc,machine-lowering-phase.cc} 与 v8.dev/blog/leaving-the-sea-of-nodes。"
+}

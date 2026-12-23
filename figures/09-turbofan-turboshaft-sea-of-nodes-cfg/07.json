@@ -1,0 +1,77 @@
+{
+  "type": "log_tape",
+  "title": "CVE-2021-21224：Typer 误将 0xFFFFFFFF 视作 -1 击穿越界检查",
+  "subtitle": "Unsigned32 与 Signed32 二补码语义混用导致静态区间坍缩为 Range(-1, 0)",
+  "badge": "漏洞复盘",
+  "width": 1160,
+  "panels": [
+    {
+      "label": "(a) 编译期 Typer 静态视角：Phi 合并 (-1) 与 (0..0xFFFFFFFF) 后被错解为 [-1, 0]",
+      "replicas": [
+        {
+          "label": "Typer",
+          "role": "编译期假设",
+          "tone": "amber",
+          "entries": [
+            {
+              "idx": 1,
+              "term": "In A",
+              "cmd": "Range(-1,-1)",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": "In B",
+              "cmd": "0xFFFFFFFF->-1",
+              "state": "conflict"
+            },
+            {
+              "idx": 3,
+              "term": "Max",
+              "cmd": "Range(-1,0)",
+              "state": "conflict"
+            },
+            {
+              "idx": 4,
+              "term": "BCE",
+              "cmd": "删越界检查",
+              "state": "conflict"
+            }
+          ]
+        }
+      ],
+      "callout": "静态推导相信变量不可能大于 0，后续常量折叠与 CheckBounds 均按 [-1, 0] 裁剪"
+    },
+    {
+      "label": "(b) 运行期真实寄存器值：实际持有 4,294,967,295，无守卫直接越界破坏相邻数组",
+      "replicas": [
+        {
+          "label": "Runtime",
+          "role": "执行期真相",
+          "tone": "red",
+          "entries": [
+            {
+              "idx": 1,
+              "term": "真实值",
+              "cmd": "4,294,967,295",
+              "state": "conflict"
+            },
+            {
+              "idx": 2,
+              "term": "索引",
+              "cmd": "穿透 length",
+              "state": "conflict"
+            },
+            {
+              "idx": 3,
+              "term": "后果",
+              "cmd": "OOB 堆读写",
+              "state": "conflict"
+            }
+          ]
+        }
+      ],
+      "callout": "来源：NVD CVE-2021-21224 与 Chrome Stable Channel Update (2021-04-20)。"
+    }
+  ]
+}

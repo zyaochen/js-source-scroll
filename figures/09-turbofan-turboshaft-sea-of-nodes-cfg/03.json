@@ -1,0 +1,116 @@
+{
+  "type": "spacetime",
+  "title": "V8 14.6 双轨顶层编译管线：SoN 前端与 Turboshaft 后端衔接",
+  "subtitle": "默认路径经 OptimizeTurbofanGraph 桥接至 Turboshaft；--turbolev 可直接由 Maglev 建图",
+  "badge": "编译时序",
+  "width": 1220,
+  "lane_height": 90,
+  "nodes": [
+    {
+      "id": "fe",
+      "label": "SoN 前端",
+      "role": "pipeline.cc:1991",
+      "tone": "amber"
+    },
+    {
+      "id": "br",
+      "label": "图转换桥",
+      "role": "CreateGraphFromTF",
+      "tone": "blue"
+    },
+    {
+      "id": "ts",
+      "label": "Turboshaft",
+      "role": "pipelines.h:201",
+      "tone": "green"
+    },
+    {
+      "id": "cg",
+      "label": "指令与寄分",
+      "role": "pipelines.cc:30",
+      "tone": "slate"
+    }
+  ],
+  "events": [
+    {
+      "node": "fe",
+      "t": 1.2,
+      "kind": "dot",
+      "label": "Typer / LoadElim",
+      "tone": "amber"
+    },
+    {
+      "node": "fe",
+      "t": 3.0,
+      "kind": "dot",
+      "label": "Escape / SimpLow",
+      "tone": "amber"
+    },
+    {
+      "node": "br",
+      "t": 4.8,
+      "kind": "dot",
+      "label": "调度转 CFG 块",
+      "tone": "blue"
+    },
+    {
+      "node": "ts",
+      "t": 6.6,
+      "kind": "dot",
+      "label": "MachLow (9 Red.)",
+      "tone": "green"
+    },
+    {
+      "node": "ts",
+      "t": 8.4,
+      "kind": "dot",
+      "label": "Optimize (6 Red.)",
+      "tone": "green"
+    },
+    {
+      "node": "cg",
+      "t": 9.8,
+      "kind": "dot",
+      "label": "ISel + LinearScan",
+      "tone": "slate"
+    }
+  ],
+  "messages": [
+    {
+      "from": "fe",
+      "to": "br",
+      "t1": 3.2,
+      "t2": 4.6,
+      "label": "SoN Graph",
+      "mono": true,
+      "tone": "amber"
+    },
+    {
+      "from": "br",
+      "to": "ts",
+      "t1": 5.0,
+      "t2": 6.3,
+      "label": "OperationBuffer",
+      "mono": true,
+      "tone": "blue"
+    },
+    {
+      "from": "ts",
+      "to": "cg",
+      "t1": 8.6,
+      "t2": 9.6,
+      "label": "紧凑 CFG",
+      "tone": "green"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "br",
+      "t": 2.4,
+      "text": "实验开关 --turbolev 直接由 Maglev 建 Turboshaft 图，跳过 SoN 前端。",
+      "side": "top",
+      "tone": "blue"
+    }
+  ],
+  "note": "来源：Node.js v26.15.1 deps/v8/src/compiler/pipeline.cc:781-806 与 turboshaft/pipelines.h:201-254。"
+}

@@ -1,0 +1,86 @@
+{
+  "type": "state_machine",
+  "title": "Typer 值域推导与 SimplifiedLowering 越界检查消除路径",
+  "subtitle": "静态区间严格落入 [0, length) 时删除 CheckBounds；区间误窄即演变为越界漏洞",
+  "badge": "类型推导",
+  "width": 1160,
+  "row_height": 170,
+  "states": [
+    {
+      "id": "s1",
+      "label": "Bytecode 建图",
+      "sub": "生成 JSAdd / CheckBounds",
+      "row": 0,
+      "col": 0,
+      "tone": "slate"
+    },
+    {
+      "id": "s2",
+      "label": "Typer 值域传播",
+      "sub": "Type::Range(min, max)",
+      "row": 0,
+      "col": 1,
+      "tone": "blue"
+    },
+    {
+      "id": "s3",
+      "label": "SimplifiedLowering",
+      "sub": "判定 0 <= min && max < len",
+      "row": 0,
+      "col": 2,
+      "tone": "amber"
+    },
+    {
+      "id": "s4",
+      "label": "BCE 删除检查",
+      "sub": "零分支直访数组槽",
+      "row": 1,
+      "col": 2,
+      "tone": "green"
+    },
+    {
+      "id": "s5",
+      "label": "保留越界守卫",
+      "sub": "不满足时触发 Eager Deopt",
+      "row": 1,
+      "col": 0,
+      "tone": "red"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "s1",
+      "to": "s2",
+      "label": "TyperPhase",
+      "tone": "blue",
+      "curve": -16
+    },
+    {
+      "from": "s2",
+      "to": "s3",
+      "label": "截断与表示选择",
+      "tone": "amber",
+      "curve": -16
+    },
+    {
+      "from": "s3",
+      "to": "s4",
+      "label": "静态区间完全安全",
+      "tone": "green",
+      "curve": 24
+    },
+    {
+      "from": "s3",
+      "to": "s5",
+      "label": "含 NaN/-0 或上界未知",
+      "tone": "red",
+      "curve": 32
+    }
+  ],
+  "guards_title": "Typer 安全不变量",
+  "guards": [
+    "静态推导类型必须构成运行时可能值集合的超集（Over-approximation）",
+    "一旦 Signed32/Unsigned32、NaN 或 -0 被窄化，BCE 会删掉真实需要的越界检查"
+  ],
+  "note": "来源：deps/v8/src/compiler/{turbofan-typer.cc,operation-typer.cc,simplified-lowering.cc}。"
+}
