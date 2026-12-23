@@ -1,0 +1,92 @@
+{
+  "type": "spacetime",
+  "title": "vm2 沙箱逃逸原理（CVE-2023-37903）：跨 Context 原型链如何直达宿主 RCE",
+  "subtitle": "同 Isolate 下只要任一宿主对象、异常或 Proxy 钩子穿透边界，即可沿 constructor.constructor 拿到宿主 Function",
+  "badge": "FIG 19-03",
+  "width": 1120,
+  "nodes": [
+    {
+      "id": "atk",
+      "label": "不可信脚本",
+      "role": "vm.Context",
+      "tone": "red"
+    },
+    {
+      "id": "prx",
+      "label": "Proxy 包装层",
+      "role": "vm2 拦截器",
+      "tone": "amber"
+    },
+    {
+      "id": "host",
+      "label": "宿主 Runtime",
+      "role": "主 Context",
+      "tone": "blue"
+    },
+    {
+      "id": "os",
+      "label": "process / OS",
+      "role": "child_process",
+      "tone": "slate"
+    }
+  ],
+  "events": [
+    {
+      "node": "prx",
+      "t": 2,
+      "kind": "fault",
+      "label": "inspectCustom 等特殊宿主钩子漏包",
+      "tone": "red"
+    },
+    {
+      "node": "os",
+      "t": 5,
+      "kind": "fault",
+      "label": "执行任意系统命令（CVSS 9.8）",
+      "tone": "red"
+    }
+  ],
+  "messages": [
+    {
+      "from": "atk",
+      "to": "prx",
+      "t1": 1,
+      "t2": 2,
+      "label": "伪造带 Symbol.for(inspect) 的对象",
+      "tone": "red"
+    },
+    {
+      "from": "prx",
+      "to": "host",
+      "t1": 2,
+      "t2": 3,
+      "label": "触发宿主报错/格式化并传入宿主对象",
+      "tone": "amber"
+    },
+    {
+      "from": "host",
+      "to": "atk",
+      "t1": 3,
+      "t2": 4,
+      "label": "obj.constructor.constructor 拿到宿主 Function",
+      "tone": "red"
+    },
+    {
+      "from": "atk",
+      "to": "os",
+      "t1": 4,
+      "t2": 5,
+      "label": "Function('return process')().mainModule...",
+      "tone": "red"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "host",
+      "t": 3,
+      "text": "Node.js 文档红字警示：The node:vm module is not a security mechanism. Do not use it to run untrusted code.",
+      "side": "right",
+      "tone": "red"
+    }
+  ]
+}

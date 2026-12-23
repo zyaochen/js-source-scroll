@@ -1,0 +1,92 @@
+{
+  "type": "spacetime",
+  "title": "Worker Isolate 堆 OOM 软着陆 vs 进程级连带崩溃两条路径",
+  "subtitle": "resourceLimits 能截断单个 Worker 的 JS 堆泄漏，却截不住原生 SIGSEGV 与全进程堆外爆仓",
+  "badge": "FIG 19-08",
+  "width": 1120,
+  "nodes": [
+    {
+      "id": "main",
+      "label": "主线程",
+      "role": "监督者",
+      "tone": "blue"
+    },
+    {
+      "id": "w1",
+      "label": "Worker #1",
+      "role": "限 128 MiB",
+      "tone": "amber"
+    },
+    {
+      "id": "w2",
+      "label": "Worker #2",
+      "role": "原生插件",
+      "tone": "red"
+    },
+    {
+      "id": "os",
+      "label": "Linux 内核",
+      "role": "信号 / OOM",
+      "tone": "slate"
+    }
+  ],
+  "events": [
+    {
+      "node": "w1",
+      "t": 2,
+      "kind": "fault",
+      "label": "JS 堆触达 128 MiB 上限",
+      "tone": "amber"
+    },
+    {
+      "node": "os",
+      "t": 5,
+      "kind": "fault",
+      "label": "SIGSEGV / cgroup OOM 杀整进程",
+      "tone": "red"
+    }
+  ],
+  "messages": [
+    {
+      "from": "w1",
+      "to": "main",
+      "t1": 2,
+      "t2": 3,
+      "label": "emit('error', ERR_WORKER_OUT_OF_MEMORY)",
+      "tone": "green"
+    },
+    {
+      "from": "main",
+      "to": "w1",
+      "t1": 3,
+      "t2": 3,
+      "label": "主进程存活并重建健康 Worker",
+      "tone": "green"
+    },
+    {
+      "from": "w2",
+      "to": "os",
+      "t1": 4,
+      "t2": 5,
+      "label": "C++ 空指针解引用 / 堆外超限",
+      "tone": "red"
+    },
+    {
+      "from": "os",
+      "to": "main",
+      "t1": 5,
+      "t2": 6,
+      "label": "全进程连带退出（exit 139 / 137）",
+      "tone": "red"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "w2",
+      "t": 4,
+      "text": "需要「崩溃绝不影响主服务」时（如跑原生图像/PDF 解析），优先 child_process 独立进程而非 Worker",
+      "side": "right",
+      "tone": "amber"
+    }
+  ]
+}

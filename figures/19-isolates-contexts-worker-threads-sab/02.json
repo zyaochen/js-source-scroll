@@ -1,0 +1,72 @@
+{
+  "type": "log_tape",
+  "title": "V8 Isolate、NativeContext 与 Node.js Environment 三层嵌套关系",
+  "subtitle": "一条 OS 线程同一时刻只能进入一个 Isolate；Worker Threads 为每条工作线程新建全套底座",
+  "badge": "FIG 19-02",
+  "width": 1120,
+  "panels": [
+    {
+      "label": "单进程内主线程与 Worker 线程的 Isolate / Context / libuv 拓扑",
+      "replicas": [
+        {
+          "label": "主线程 Isolate #0",
+          "role": "默认堆 + 主 uv_loop",
+          "tone": "blue",
+          "entries": [
+            {
+              "idx": "Ctx0",
+              "term": "主 Realm",
+              "cmd": "globalThis / 原型链",
+              "state": "leader"
+            },
+            {
+              "idx": "Ctx1",
+              "term": "node:vm",
+              "cmd": "ContextifyContext",
+              "state": "committed"
+            }
+          ]
+        },
+        {
+          "label": "Worker Isolate #1",
+          "role": "独立堆 + 独立 uv_loop",
+          "tone": "green",
+          "entries": [
+            {
+              "idx": "限额",
+              "term": "limits",
+              "cmd": "maxOldGen=128 MiB",
+              "state": "committed"
+            },
+            {
+              "idx": "通信",
+              "term": "Port",
+              "cmd": "MessageChannel 桥接",
+              "state": "committed"
+            }
+          ]
+        },
+        {
+          "label": "进程级共享资源（坑点）",
+          "role": "不随 Worker 隔离",
+          "tone": "red",
+          "entries": [
+            {
+              "idx": "进程",
+              "term": "共享",
+              "cmd": "OS 地址空间/fd/信号",
+              "state": "leader"
+            },
+            {
+              "idx": "池",
+              "term": "uv_work",
+              "cmd": "全局 4 线程共享池",
+              "state": "leader"
+            }
+          ]
+        }
+      ],
+      "callout": "关键区别：Worker 的 JS 堆 OOM 只终止自身，但原生扩展 SIGSEGV 或堆外爆仓仍会带走整个进程"
+    }
+  ]
+}

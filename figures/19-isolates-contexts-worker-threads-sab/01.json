@@ -1,0 +1,66 @@
+{
+  "type": "matrix_diff",
+  "title": "四级 JavaScript 执行隔离边界全景对比（Context → Isolate → Process → MicroVM）",
+  "subtitle": "安全隔离强度与启动/内存成本严格反比；node:vm 同 Isolate 多 Context 绝不能当安全沙箱",
+  "badge": "FIG 19-01",
+  "width": 1140,
+  "name_col_width": 185,
+  "name_col_title": "隔离层级",
+  "columns": [
+    "共享与隔离范围",
+    "典型冷启动 / 内存",
+    "能否防恶意不受信任代码",
+    "典型适用场景"
+  ],
+  "rows": [
+    {
+      "name": "vm.Context",
+      "subtitle": "同 Isolate 不同全局",
+      "badge": "非安全边界",
+      "tone": "red",
+      "cells": [
+        "共享 V8 堆、GC、事件循环",
+        "< 1 ms / ~1 MiB",
+        "绝对不能（vm2 CVE-2023-37903）",
+        "模板求值、可信插件测试隔离"
+      ]
+    },
+    {
+      "name": "Worker Thread",
+      "subtitle": "独立 V8 Isolate",
+      "badge": "故障软隔离",
+      "tone": "amber",
+      "cells": [
+        "独立堆与循环；共享进程地址空间",
+        "20-50 ms / ~28 MiB",
+        "仅防单堆 OOM，不防原生崩/侧信道",
+        "CPU 密集计算、并行转码/校验"
+      ]
+    },
+    {
+      "name": "OS Process / Container",
+      "subtitle": "独立虚拟地址空间",
+      "badge": "硬件 MMU 隔离",
+      "tone": "blue",
+      "cells": [
+        "独立页表、fd 表、cgroup 限额",
+        "50-300 ms / 40+ MiB",
+        "配合 seccomp/非 root 可跑半可信",
+        "微服务多租户、崩溃强隔离"
+      ]
+    },
+    {
+      "name": "MicroVM (Firecracker)",
+      "subtitle": "独立 Guest 内核",
+      "badge": "强安全边界",
+      "tone": "green",
+      "cells": [
+        "硬件虚拟化 VT-x + 独立内核",
+        "125 ms / 5+ MiB 额外",
+        "可承载任意不可信多租户代码",
+        "公有云 FaaS / 在线代码评测"
+      ]
+    }
+  ],
+  "note": "源码定位：src/node_contextify.cc（Context）、src/node_worker.cc（Isolate）"
+}

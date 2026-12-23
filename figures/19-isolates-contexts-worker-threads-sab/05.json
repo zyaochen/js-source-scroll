@@ -1,0 +1,102 @@
+{
+  "type": "state_machine",
+  "title": "Atomics.wait / notify 与 waitAsync 的 V8 FutexWaitList 状态机",
+  "subtitle": "deps/v8/src/execution/futex-emulation.cc：主线程严禁阻塞 wait，必须改用异步 waitAsync",
+  "badge": "FIG 19-05",
+  "width": 1120,
+  "row_height": 150,
+  "states": [
+    {
+      "id": "chk",
+      "label": "1. 原子比对",
+      "sub": "load(i32,idx)===val",
+      "row": 0,
+      "col": 0,
+      "tone": "blue"
+    },
+    {
+      "id": "neq",
+      "label": "not-equal",
+      "sub": "值已变，立刻返回",
+      "row": 0,
+      "col": 1,
+      "tone": "green"
+    },
+    {
+      "id": "blk",
+      "label": "2. 入 FutexWaitList",
+      "sub": "Worker 线程休眠",
+      "row": 0,
+      "col": 2,
+      "tone": "amber"
+    },
+    {
+      "id": "async",
+      "label": "waitAsync 节点",
+      "sub": "返回 Promise 不阻塞",
+      "row": 1,
+      "col": 0,
+      "tone": "green"
+    },
+    {
+      "id": "wake",
+      "label": "3. Atomics.notify",
+      "sub": "唤醒 count 个节点",
+      "row": 1,
+      "col": 2,
+      "tone": "blue"
+    },
+    {
+      "id": "err",
+      "label": "主线程调 wait",
+      "sub": "抛 TypeError 拒阻塞",
+      "row": 1,
+      "col": 1,
+      "tone": "red"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "chk",
+      "to": "neq",
+      "label": "不等",
+      "tone": "green"
+    },
+    {
+      "from": "chk",
+      "to": "blk",
+      "label": "Worker 相等",
+      "tone": "amber"
+    },
+    {
+      "from": "chk",
+      "to": "err",
+      "label": "主线程同步 wait",
+      "tone": "red"
+    },
+    {
+      "from": "chk",
+      "to": "async",
+      "label": "主线程 waitAsync",
+      "tone": "green"
+    },
+    {
+      "from": "blk",
+      "to": "wake",
+      "label": "notify / 超时",
+      "tone": "blue"
+    },
+    {
+      "from": "async",
+      "to": "wake",
+      "label": "notify 兑现 Promise",
+      "tone": "green"
+    }
+  ],
+  "guards_title": "共享内存同步三条硬规则（ECMA-262 Memory Model & futex-emulation.cc）",
+  "guards": [
+    "Atomics.wait 仅支持 Int32Array 与 BigInt64Array，且在浏览器/Node 主线程禁止阻塞",
+    "无锁环形队列必须用 Atomics.store / load（顺序一致）发布读写索引，防 CPU 乱序可见性缺陷",
+    "Worker 退出时 DeleteNodesForIsolate 自动清理挂在 FutexWaitList 上的孤立异步等待节点"
+  ]
+}

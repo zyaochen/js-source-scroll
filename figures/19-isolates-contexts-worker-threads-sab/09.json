@@ -1,0 +1,93 @@
+{
+  "type": "decision_tree",
+  "title": "隔离边界与多线程并发架构选型决策树",
+  "subtitle": "先按「代码是否可信」划安全红线，再按「计算/崩溃风险/负载大小」定并行形态",
+  "badge": "FIG 19-09",
+  "width": 1140,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "待执行的 JS 代码是否来自不可信外部用户？",
+      "detail": "安全边界一票否决项"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "并行任务是否调用易崩原生库，或只需纯 JS CPU 计算？",
+      "detail": "评估 SIGSEGV 与堆外 OOM 风险"
+    },
+    {
+      "id": "q3",
+      "kind": "question",
+      "label": "跨线程单次数据负载是否超过数 MiB 或需要高并发共享？",
+      "detail": "权衡序列化延迟与原子同步复杂度"
+    },
+    {
+      "id": "a1",
+      "kind": "answer",
+      "label": "容器 / MicroVM / 独立进程沙箱",
+      "detail": "禁用 node:vm 与 vm2；配合 seccomp 与 cgroup",
+      "tone": "red"
+    },
+    {
+      "id": "a2",
+      "kind": "answer",
+      "label": "child_process / 独立 Worker 进程",
+      "detail": "硬件 MMU 隔离崩溃与堆外内存",
+      "tone": "amber"
+    },
+    {
+      "id": "a3",
+      "kind": "answer",
+      "label": "固定 Worker 池 + Structured Clone",
+      "detail": "设 resourceLimits，复用线程避冷启动",
+      "tone": "blue"
+    },
+    {
+      "id": "a4",
+      "kind": "answer",
+      "label": "Worker 池 + TransferList / SAB",
+      "detail": "零拷贝移交或 Atomics 无锁环（主线程用 waitAsync）",
+      "tone": "green"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "a1",
+      "label": "是（不可信多租户）",
+      "tone": "red"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "否（可信业务代码）",
+      "tone": "green"
+    },
+    {
+      "from": "q2",
+      "to": "a2",
+      "label": "含脆弱原生插件 / 需强崩溃隔离",
+      "tone": "amber"
+    },
+    {
+      "from": "q2",
+      "to": "q3",
+      "label": "纯 JS/Wasm CPU 并行计算",
+      "tone": "blue"
+    },
+    {
+      "from": "q3",
+      "to": "a3",
+      "label": "小消息（< 100 KiB）",
+      "tone": "blue"
+    },
+    {
+      "from": "q3",
+      "to": "a4",
+      "label": "大二进制帧 / 共享状态",
+      "tone": "green"
+    }
+  ]
+}

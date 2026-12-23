@@ -1,0 +1,47 @@
+{
+  "type": "evolution_chain",
+  "title": "SharedArrayBuffer 与多租户 Isolate 安全边界演进（2018–2026）",
+  "subtitle": "Spectre 侧信道重塑浏览器共享内存隔离，vm2 逃逸倒逼服务端转向真 Isolate 与 MicroVM",
+  "badge": "FIG 19-07",
+  "width": 1140,
+  "steps": [
+    {
+      "era": "2018-01 · Spectre",
+      "title": "全球紧急禁用 SAB",
+      "problem": "SAB 原子自增提供亚纳秒级高精度时钟",
+      "breakthrough": "浏览器紧急下线 SharedArrayBuffer 阻断侧信道",
+      "new_pain": "Wasm 多线程与前端音视频能力停摆",
+      "tone": "red"
+    },
+    {
+      "era": "2021 · Chrome 92",
+      "title": "COOP / COEP 跨源隔离",
+      "problem": "仅靠软件降精度无法彻底堵死 Spectre",
+      "breakthrough": "凭 COOP+COEP 换取独占渲染进程后恢复 SAB",
+      "new_pain": "第三方跨域 iframe/CDN 资源需适配 CORP",
+      "tone": "blue"
+    },
+    {
+      "era": "2023-07 · vm2 停维",
+      "title": "CVE-2023-37903 终结",
+      "problem": "node:vm + Proxy 沙箱防不住原型链逃逸",
+      "breakthrough": "行业确立同 Isolate 绝非安全边界共识",
+      "new_pain": "不可信代码必须迁出主进程 V8 堆",
+      "tone": "amber"
+    },
+    {
+      "era": "2024-2026 · 现代分层",
+      "title": "Worker 池 + MicroVM",
+      "problem": "业务需要兼顾低开销并行与强多租户隔离",
+      "breakthrough": "可信并行用 Worker+SAB；不可信上容器/MicroVM",
+      "new_pain": "需按容器配额精算 resourceLimits 总和",
+      "tone": "green"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "text": "口诀：可信 CPU 并行用 Worker 固定池 + Transfer/SAB；不可信多租户代码绝不进同进程 node:vm",
+      "tone": "green"
+    }
+  ]
+}

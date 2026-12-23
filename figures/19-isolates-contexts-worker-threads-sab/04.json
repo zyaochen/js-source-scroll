@@ -1,0 +1,54 @@
+{
+  "type": "matrix_diff",
+  "title": "跨 Worker 线程三种数据传递机制性能与语义对比（64 MiB 负载）",
+  "subtitle": "来源：src/node_messaging.cc（ValueSerializer）与 calc/19.py 示意测算",
+  "badge": "FIG 19-04",
+  "width": 1140,
+  "name_col_width": 195,
+  "name_col_title": "传递方式",
+  "columns": [
+    "底层实现（node_messaging.cc）",
+    "64 MiB 传递耗时（示意）",
+    "发送方原对象状态",
+    "适用场景与边界"
+  ],
+  "rows": [
+    {
+      "name": "Structured Clone",
+      "subtitle": "postMessage(obj)",
+      "badge": "深拷贝 ~853 ms",
+      "tone": "red",
+      "cells": [
+        "v8::ValueSerializer 序列化+反序列化",
+        "~853.3 ms（双端拷贝）",
+        "保持完整可用",
+        "中小配置对象；大负载会卡死主循环"
+      ]
+    },
+    {
+      "name": "TransferList 转移",
+      "subtitle": "postMessage(ab, [ab])",
+      "badge": "零拷贝 ~0.05 ms",
+      "tone": "green",
+      "cells": [
+        "O(1) 转移 BackingStore 所有权",
+        "~0.05 ms（快 ~17,000x）",
+        "立即 detached（长度变 0）",
+        "大二进制帧/图片单向流水线移交"
+      ]
+    },
+    {
+      "name": "SharedArrayBuffer",
+      "subtitle": "共享 BackingStore",
+      "badge": "并发 ~0.02 ms",
+      "tone": "blue",
+      "cells": [
+        "多线程映射到同一物理 BackingStore",
+        "~0.02 ms（仅发 4 B 信号）",
+        "双端同时可读写（需原子同步）",
+        "环形缓冲区、并行矩阵/音视频处理"
+      ]
+    }
+  ],
+  "note": "注意：Buffer 池化切片的 allocPool 标记了 markAsUntransferable，禁止直接放进 transferList"
+}

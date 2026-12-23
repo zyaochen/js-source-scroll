@@ -1,0 +1,66 @@
+{
+  "type": "matrix_diff",
+  "title": "2 GiB 容器内 Worker Threads 数量与 resourceLimits 堆上限测算",
+  "subtitle": "来源：src/node_worker.cc:135-156 与 calc/19.py（主线程 180 MiB + 每 Worker 28 基础 + 128 Old + 16 Young）",
+  "badge": "FIG 19-06",
+  "width": 1140,
+  "name_col_width": 185,
+  "name_col_title": "Worker 并发池规模",
+  "columns": [
+    "最坏总内存占用",
+    "占 2,048 MiB 容器比例",
+    "安全评级",
+    "建议配置策略"
+  ],
+  "rows": [
+    {
+      "name": "4 Workers",
+      "subtitle": "固定池（推荐 4 核）",
+      "badge": "868 MiB",
+      "tone": "green",
+      "cells": [
+        "868 MiB",
+        "42.4%",
+        "安全充裕",
+        "常规 4 vCPU 容器首选规模"
+      ]
+    },
+    {
+      "name": "8 Workers",
+      "subtitle": "满载池（8 核上限）",
+      "badge": "1,556 MiB",
+      "tone": "blue",
+      "cells": [
+        "1,556 MiB",
+        "76.0%",
+        "安全边界内",
+        "须配合 maxOldGenerationSizeMb 封顶"
+      ]
+    },
+    {
+      "name": "12 Workers",
+      "subtitle": "超配池（每请求新建）",
+      "badge": "2,244 MiB",
+      "tone": "red",
+      "cells": [
+        "2,244 MiB",
+        "109.6%",
+        "高危 OOMKill",
+        "总和击穿容器 cgroup，连带杀死主进程"
+      ]
+    },
+    {
+      "name": "16 Workers",
+      "subtitle": "失控派生",
+      "badge": "2,932 MiB",
+      "tone": "red",
+      "cells": [
+        "2,932 MiB",
+        "143.2%",
+        "必爆 OOM / 线程上限",
+        "改用 Piscina 等固定线程池复用 Worker"
+      ]
+    }
+  ],
+  "note": "切忌「每请求 new Worker()」：单次冷启动耗时 20-50 ms 且极易击穿容器内存与 Linux threads-max"
+}
