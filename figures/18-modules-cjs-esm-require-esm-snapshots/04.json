@@ -1,0 +1,78 @@
+{
+  "type": "log_tape",
+  "title": "NODE_COMPILE_CACHE 磁盘缓存二进制格式与校验流程（compile_cache.cc:135-175）",
+  "subtitle": "5 x uint32_t（20 B）头部校验魔数、源码长度与哈希，命中后跳过 V8 Parse + Ignition 生成",
+  "badge": "FIG 18-04",
+  "width": 1120,
+  "panels": [
+    {
+      "label": "CompileCacheHandler::ReadCacheFile() 缓存文件二进制结构",
+      "replicas": [
+        {
+          "label": "20 B 固定头（5 x u32）",
+          "role": "强一致快速校验",
+          "tone": "blue",
+          "entries": [
+            {
+              "idx": "0..3",
+              "term": "magic",
+              "cmd": "kCacheMagicNumber",
+              "state": "leader"
+            },
+            {
+              "idx": "4..11",
+              "term": "sizes",
+              "cmd": "code+cache 长度",
+              "state": "committed"
+            },
+            {
+              "idx": "12..19",
+              "term": "hashes",
+              "cmd": "code+cache 哈希",
+              "state": "committed"
+            }
+          ]
+        },
+        {
+          "label": "V8 CachedData 负载",
+          "role": "序列化字节码",
+          "tone": "green",
+          "entries": [
+            {
+              "idx": "20..N",
+              "term": "bytecode",
+              "cmd": "SFI 字节码树",
+              "state": "committed"
+            },
+            {
+              "idx": "退出",
+              "term": "persist",
+              "cmd": "退出落盘/flush",
+              "state": "committed"
+            }
+          ]
+        },
+        {
+          "label": "路径可移植模式（#58797）",
+          "role": "容器镜像预热",
+          "tone": "amber",
+          "entries": [
+            {
+              "idx": "portable",
+              "term": "相对路径",
+              "cmd": "portable 相对路径",
+              "state": "leader"
+            },
+            {
+              "idx": "禁用",
+              "term": "紧急开关",
+              "cmd": "DISABLE_CACHE=1",
+              "state": "uncommitted"
+            }
+          ]
+        }
+      ],
+      "callout": "缓存与 V8 版本/CPU 架构强绑定：升级 Node 版本自动因 magic/hash 错配安全回退重建"
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+{
+  "type": "state_machine",
+  "title": "require(esm) 同步互操作状态机（ModuleJobSync.runSync）",
+  "subtitle": "lib/internal/modules/esm/module_job.js:523-561：同步求值无 TLA 的 ESM 图，遇异步图即抛错",
+  "badge": "FIG 18-02",
+  "width": 1120,
+  "row_height": 150,
+  "states": [
+    {
+      "id": "uninst",
+      "label": "kUninstantiated",
+      "sub": "同步 link+instantiate",
+      "row": 0,
+      "col": 0,
+      "tone": "slate"
+    },
+    {
+      "id": "inst",
+      "label": "kInstantiated",
+      "sub": "throwIfAsyncGraph",
+      "row": 0,
+      "col": 1,
+      "tone": "blue"
+    },
+    {
+      "id": "eval",
+      "label": "evaluateSync()",
+      "sub": "同步执行 ESM",
+      "row": 0,
+      "col": 2,
+      "tone": "green"
+    },
+    {
+      "id": "tla",
+      "label": "ERR_REQUIRE_ASYNC",
+      "sub": "图含 Top-Level Await",
+      "row": 1,
+      "col": 1,
+      "tone": "red"
+    },
+    {
+      "id": "cyc",
+      "label": "ERR_REQUIRE_CYCLE",
+      "sub": "禁止 ESM<->CJS 环",
+      "row": 1,
+      "col": 0,
+      "tone": "amber"
+    },
+    {
+      "id": "ns",
+      "label": "返回 Namespace",
+      "sub": "module.exports 桥接",
+      "row": 1,
+      "col": 2,
+      "tone": "green"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "uninst",
+      "to": "inst",
+      "label": "instantiate()",
+      "tone": "blue"
+    },
+    {
+      "from": "uninst",
+      "to": "cyc",
+      "label": "检测到跨界环",
+      "tone": "amber"
+    },
+    {
+      "from": "inst",
+      "to": "tla",
+      "label": "hasTopLevelAwait",
+      "tone": "red"
+    },
+    {
+      "from": "inst",
+      "to": "eval",
+      "label": "纯同步图",
+      "tone": "green"
+    },
+    {
+      "from": "eval",
+      "to": "ns",
+      "label": "kEvaluated",
+      "tone": "green"
+    }
+  ],
+  "guards_title": "ModuleJobSync 三条不变量（module_job.js:523-561）",
+  "guards": [
+    "完全在当前主线程同步完成加载、链接与求值，绝不派生额外工作线程",
+    "一旦整个依赖子图中任意节点包含 Top-Level Await，立刻抛 ERR_REQUIRE_ASYNC_MODULE",
+    "若导出 module.exports 专有键名则直接解包，否则返回 Module Namespace 对象"
+  ]
+}

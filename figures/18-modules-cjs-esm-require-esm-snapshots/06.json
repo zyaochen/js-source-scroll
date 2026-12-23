@@ -1,0 +1,66 @@
+{
+  "type": "matrix_diff",
+  "title": "1,500 模块冷启动三档方案定量对比（Plain vs Compile Cache vs Snapshot）",
+  "subtitle": "来源：calc/18.py 示意算例（单模块 35 us 寻址 + 180 us 解析编译 + 90 us 顶层求值）",
+  "badge": "FIG 18-06",
+  "width": 1140,
+  "name_col_width": 205,
+  "name_col_title": "启动优化档位",
+  "columns": [
+    "跳过的启动阶段",
+    "1,500 模块冷启动（示意）",
+    "相对冷启动收益",
+    "工程约束与维护成本"
+  ],
+  "rows": [
+    {
+      "name": "普通冷启动（无缓存）",
+      "subtitle": "全链路实时执行",
+      "badge": "基线 457.5 ms",
+      "tone": "slate",
+      "cells": [
+        "无",
+        "457.5 ms",
+        "1.0x（基线）",
+        "零配置，但 Serverless 尾延迟高"
+      ]
+    },
+    {
+      "name": "NODE_COMPILE_CACHE",
+      "subtitle": "20 B 头 + V8 字节码",
+      "badge": "降 50.2%",
+      "tone": "green",
+      "cells": [
+        "跳过约 85% 解析与编译",
+        "228.0 ms",
+        "省 229.5 ms（2.0x）",
+        "一行 env 零改码，CI 需配 portable"
+      ]
+    },
+    {
+      "name": "V8 Startup Snapshot",
+      "subtitle": "--build-snapshot",
+      "badge": "提速 25.4x",
+      "tone": "blue",
+      "cells": [
+        "跳过解析+链接+顶层求值",
+        "18.0 ms",
+        "提速 25.4x",
+        "构建期严禁活句柄，需抽 deserialize 钩子"
+      ]
+    },
+    {
+      "name": "反例：200 包双加载",
+      "subtitle": "Dual Package Hazard",
+      "badge": "+23.4 MiB 堆",
+      "tone": "red",
+      "cells": [
+        "反而重复解析两遍",
+        "启动变慢 + 内存膨胀",
+        "多占 23.4 MiB 堆",
+        "instanceof 错乱与单例状态分裂"
+      ]
+    }
+  ],
+  "note": "生产梯度：先开 NODE_COMPILE_CACHE 拿一半无痛收益；CLI/FaaS 极致冷启动再上 Startup Snapshot"
+}

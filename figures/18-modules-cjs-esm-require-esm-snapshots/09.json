@@ -1,0 +1,93 @@
+{
+  "type": "decision_tree",
+  "title": "模块互操作故障与冷启动优化决策树",
+  "subtitle": "按报错码（ERR_REQUIRE_ASYNC / CYCLE）与启动剖析分段直达治本方案",
+  "badge": "FIG 18-09",
+  "width": 1140,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "遇到模块加载异常、单例分裂，还是冷启动过慢？",
+      "detail": "先看错误码与 --cpu-prof 启动阶段占比"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "报错是 ERR_REQUIRE_ASYNC 还是 instanceof 失败？",
+      "detail": "检查 TLA、package.json exports 与模块图"
+    },
+    {
+      "id": "q3",
+      "kind": "question",
+      "label": "冷启动耗时主要在解析编译还是顶层执行？",
+      "detail": "对照 Parse/Compile 与 Module Evaluate 耗时"
+    },
+    {
+      "id": "a1",
+      "kind": "answer",
+      "label": "移除库内 TLA 或改异步 import()",
+      "detail": "库代码避免顶层 await 即可被 require(esm) 消费",
+      "tone": "red"
+    },
+    {
+      "id": "a2",
+      "kind": "answer",
+      "label": "消除 Dual Package 双实例",
+      "detail": "迁纯 ESM 或 CJS 核心状态 + ESM 薄导出",
+      "tone": "amber"
+    },
+    {
+      "id": "a3",
+      "kind": "answer",
+      "label": "开启 NODE_COMPILE_CACHE",
+      "detail": "容器构建期配合 portable 预热，零代码改动",
+      "tone": "green"
+    },
+    {
+      "id": "a4",
+      "kind": "answer",
+      "label": "精简顶层求值 / V8 Startup Snapshot",
+      "detail": "懒加载重型依赖，CLI/FaaS 评估 --build-snapshot",
+      "tone": "blue"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "模块错误 / 状态错乱",
+      "tone": "red"
+    },
+    {
+      "from": "q1",
+      "to": "q3",
+      "label": "冷启动耗时过长",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "a1",
+      "label": "ERR_REQUIRE_ASYNC_MODULE",
+      "tone": "red"
+    },
+    {
+      "from": "q2",
+      "to": "a2",
+      "label": "instanceof 假 / 状态双份",
+      "tone": "amber"
+    },
+    {
+      "from": "q3",
+      "to": "a3",
+      "label": "Parse/Compile 占比 > 40%",
+      "tone": "green"
+    },
+    {
+      "from": "q3",
+      "to": "a4",
+      "label": "顶层初始化耗时占比高",
+      "tone": "blue"
+    }
+  ]
+}

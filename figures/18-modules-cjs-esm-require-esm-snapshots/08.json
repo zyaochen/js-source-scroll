@@ -1,0 +1,47 @@
+{
+  "type": "evolution_chain",
+  "title": "Node.js 双模块互操作与冷启动加速演进（2019–2026）",
+  "subtitle": "从 ESM/CJS 割裂与双包困境，走向默认开启 require(esm) 与可移植磁盘编译缓存",
+  "badge": "FIG 18-08",
+  "width": 1140,
+  "steps": [
+    {
+      "era": "2019 · modules#409",
+      "title": "Dual Package Hazard",
+      "problem": "CJS 无法同步加载 ESM，迫使库发双包",
+      "breakthrough": "规范 exports 条件与薄包装模式",
+      "new_pain": "生态长期承受双份体积与 instanceof 坑",
+      "tone": "red"
+    },
+    {
+      "era": "2024-03 · #51977",
+      "title": "实验性 require(esm)",
+      "problem": "CJS 生态迁移纯 ESM 门槛极高",
+      "breakthrough": "v22.0 引入同步求值无 TLA 的 ESM 图",
+      "new_pain": "初期暴露 #56267 / #58945 等边界缺陷",
+      "tone": "amber"
+    },
+    {
+      "era": "2024-04 · #52535",
+      "title": "NODE_COMPILE_CACHE",
+      "problem": "每次冷启动重复解析千级 JS 模块",
+      "breakthrough": "原生持久化 V8 字节码与 JS API",
+      "new_pain": "跨容器绝对路径导致缓存未命中",
+      "tone": "blue"
+    },
+    {
+      "era": "2025-2026 · v23/v26",
+      "title": "全面默认 + 可移植缓存",
+      "problem": "生产镜像构建期预热与运行期路径不同",
+      "breakthrough": "#55085 默认开 require(esm)，#58797 加 portable",
+      "new_pain": "TLA 模块与跨界循环仍需架构自律",
+      "tone": "green"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "text": "Node.js v26.15.1 起：库作者可直接发布纯 ESM（无 TLA），同时兼容 ESM import 与 CJS require()",
+      "tone": "green"
+    }
+  ]
+}

@@ -1,0 +1,92 @@
+{
+  "type": "spacetime",
+  "title": "Dual Package Hazard：同一依赖被 CJS 与 ESM 加载成两份独立实例",
+  "subtitle": "nodejs/modules#409：两个入口各建独立闭包状态，导致 instanceof 恒假、单例分裂",
+  "badge": "FIG 18-03",
+  "width": 1120,
+  "nodes": [
+    {
+      "id": "app",
+      "label": "业务入口",
+      "role": "ESM import",
+      "tone": "blue"
+    },
+    {
+      "id": "lib",
+      "label": "三方插件",
+      "role": "CJS require",
+      "tone": "amber"
+    },
+    {
+      "id": "esm",
+      "label": "pkg/index.mjs",
+      "role": "实例 A (ClassA)",
+      "tone": "green"
+    },
+    {
+      "id": "cjs",
+      "label": "pkg/index.cjs",
+      "role": "实例 B (ClassB)",
+      "tone": "red"
+    }
+  ],
+  "events": [
+    {
+      "node": "esm",
+      "t": 2,
+      "kind": "start",
+      "label": "创建全局单例状态 #1 与 ClassA",
+      "tone": "green"
+    },
+    {
+      "node": "cjs",
+      "t": 3,
+      "kind": "fault",
+      "label": "创建平行单例状态 #2 与 ClassB",
+      "tone": "red"
+    }
+  ],
+  "messages": [
+    {
+      "from": "app",
+      "to": "esm",
+      "t1": 1,
+      "t2": 2,
+      "label": "import { Store } from 'pkg'",
+      "tone": "blue"
+    },
+    {
+      "from": "lib",
+      "to": "cjs",
+      "t1": 2,
+      "t2": 3,
+      "label": "require('pkg') 命中 CJS 出口",
+      "tone": "amber"
+    },
+    {
+      "from": "cjs",
+      "to": "app",
+      "t1": 4,
+      "t2": 5,
+      "label": "返回 new ClassB() 传给 app",
+      "tone": "red"
+    },
+    {
+      "from": "app",
+      "to": "esm",
+      "t1": 5,
+      "t2": 6,
+      "label": "obj instanceof ClassA === false",
+      "tone": "red"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "esm",
+      "t": 5,
+      "text": "根治：纯 ESM 单一实现配合 Node 22/26 require(esm)，或 CJS 承载状态 + ESM 薄包装 re-export",
+      "side": "right",
+      "tone": "green"
+    }
+  ]
+}

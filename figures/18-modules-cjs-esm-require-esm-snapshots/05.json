@@ -1,0 +1,72 @@
+{
+  "type": "log_tape",
+  "title": "V8 Startup Snapshot（--build-snapshot）序列化与反序列化边界",
+  "subtitle": "node_snapshotable.cc：把已解析与初始化的 V8 堆整体烘焙为二进制块，绕过冷启动链路",
+  "badge": "FIG 18-05",
+  "width": 1120,
+  "panels": [
+    {
+      "label": "构建期（--build-snapshot）与运行期（--snapshot-blob）两阶段分工",
+      "replicas": [
+        {
+          "label": "1. 构建期序列化",
+          "role": "SnapshotCreator",
+          "tone": "blue",
+          "entries": [
+            {
+              "idx": "加载",
+              "term": "纯 JS",
+              "cmd": "解析模块与初始化常量表",
+              "state": "committed"
+            },
+            {
+              "idx": "钩子",
+              "term": "注册",
+              "cmd": "serialize 回调",
+              "state": "committed"
+            }
+          ]
+        },
+        {
+          "label": "2. 严禁进快照的活状态",
+          "role": "反序列化必崩",
+          "tone": "red",
+          "entries": [
+            {
+              "idx": "禁止",
+              "term": "I/O 句柄",
+              "cmd": "socket/fd/timer",
+              "state": "leader"
+            },
+            {
+              "idx": "禁止",
+              "term": "随机/时间",
+              "cmd": "Date/密钥/env",
+              "state": "leader"
+            }
+          ]
+        },
+        {
+          "label": "3. 运行期反序列化",
+          "role": "毫秒级拉起",
+          "tone": "green",
+          "entries": [
+            {
+              "idx": "映射",
+              "term": "堆还原",
+              "cmd": "Deserializer 还原",
+              "state": "committed"
+            },
+            {
+              "idx": "重建",
+              "term": "回调",
+              "cmd": "deserialize 回调",
+              "state": "committed"
+            }
+          ]
+        }
+      ],
+      "callout": "范例见 lib/buffer.js:205-211：快照期注册 addDeserializeCallback(() => createPool()) 重建池"
+    }
+  ]
+}

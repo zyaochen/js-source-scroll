@@ -1,0 +1,92 @@
+{
+  "type": "spacetime",
+  "title": "require(esm) 异常传播与缓存污染事故链（#56267 & #58945）",
+  "subtitle": "同步 require(esm) 复用了底层 ESM 缓存，早期版本曾出现双重未捕获拒绝与错误被吞",
+  "badge": "FIG 18-07",
+  "width": 1120,
+  "nodes": [
+    {
+      "id": "cjs",
+      "label": "CJS 调用方",
+      "role": "try/catch",
+      "tone": "blue"
+    },
+    {
+      "id": "sync",
+      "label": "ModuleJobSync",
+      "role": "runSync()",
+      "tone": "amber"
+    },
+    {
+      "id": "cache",
+      "label": "ESM 缓存",
+      "role": "ModuleWrap",
+      "tone": "red"
+    },
+    {
+      "id": "imp",
+      "label": "后续 import()",
+      "role": "异步加载",
+      "tone": "slate"
+    }
+  ],
+  "events": [
+    {
+      "node": "sync",
+      "t": 2,
+      "kind": "fault",
+      "label": "ESM 顶层抛异常，状态落入 kErrored",
+      "tone": "red"
+    },
+    {
+      "node": "cache",
+      "t": 4,
+      "kind": "fault",
+      "label": "#58945：残留状态污染后续 import()",
+      "tone": "red"
+    }
+  ],
+  "messages": [
+    {
+      "from": "cjs",
+      "to": "sync",
+      "t1": 1,
+      "t2": 2,
+      "label": "try { require('./bad.mjs') }",
+      "tone": "blue"
+    },
+    {
+      "from": "sync",
+      "to": "cjs",
+      "t1": 2,
+      "t2": 3,
+      "label": "catch 捕获同步异常（#56267 曾漏发 rejection）",
+      "tone": "amber"
+    },
+    {
+      "from": "imp",
+      "to": "cache",
+      "t1": 4,
+      "t2": 5,
+      "label": "await import('./bad.mjs')",
+      "tone": "slate"
+    },
+    {
+      "from": "cache",
+      "to": "imp",
+      "t1": 5,
+      "t2": 6,
+      "label": "修复后统一重抛 module.getError()",
+      "tone": "green"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "cache",
+      "t": 3,
+      "text": "规范要求：已失败的 ESM 模块必须永久保持 kErrored，后续所有 require/import 必须重抛同一错误",
+      "side": "right",
+      "tone": "amber"
+    }
+  ]
+}

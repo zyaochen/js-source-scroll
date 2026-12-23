@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "CommonJS（CJS）与 ECMAScript Modules（ESM）底层生命周期对比",
+  "subtitle": "CJS 运行时同步求值+值拷贝；ESM 解析/链接/求值三阶段分离+静态活绑定",
+  "badge": "FIG 18-01",
+  "width": 1140,
+  "name_col_width": 180,
+  "name_col_title": "对比维度",
+  "columns": [
+    "CommonJS (cjs/loader.js)",
+    "ES Modules (esm/module_job.js)",
+    "架构与性能影响"
+  ],
+  "rows": [
+    {
+      "name": "加载与求值阶段",
+      "subtitle": "单阶段 vs 三阶段",
+      "badge": "同步 vs 异步图",
+      "tone": "blue",
+      "cells": [
+        "require() 同步读盘、包裹函数并执行",
+        "Parse -> Link -> Evaluate 三阶段分离",
+        "ESM 支持 Top-Level Await 但解析链路更长"
+      ]
+    },
+    {
+      "name": "导出绑定语义",
+      "subtitle": "值拷贝 vs 活绑定",
+      "badge": "静态可摇树",
+      "tone": "green",
+      "cells": [
+        "module.exports 对象引用或原始值拷贝",
+        "Live Binding 指向同一 Module 槽位",
+        "ESM 循环依赖遇 TDZ 报错而非静默 undefined"
+      ]
+    },
+    {
+      "name": "缓存键与清除",
+      "subtitle": "可删 vs 不可删",
+      "badge": "热重载差异",
+      "tone": "amber",
+      "cells": [
+        "require.cache[filename] 可 delete",
+        "ESM Loader 按完整 URL(含 query) 缓存",
+        "ESM 无内置 clear，滥用 ?v=1 造成内存泄漏"
+      ]
+    },
+    {
+      "name": "条件导出匹配",
+      "subtitle": "exports 字段",
+      "badge": "module-sync",
+      "tone": "slate",
+      "cells": [
+        "匹配 require / module-sync / default",
+        "匹配 import / default",
+        "双包并存极易触发 Dual Package Hazard"
+      ]
+    }
+  ],
+  "note": "源码定位：lib/internal/modules/cjs/loader.js、lib/internal/modules/esm/module_job.js"
+}
