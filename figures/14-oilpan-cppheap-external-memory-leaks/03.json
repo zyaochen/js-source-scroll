@@ -1,0 +1,53 @@
+{
+  "type": "log_tape",
+  "title": "Oilpan 128 KiB 内存页与 Member<T> / Persistent<T> 指针体系",
+  "subtitle": "对照 cppgc/internal/api-constants.h:33-36 与 member.h：按对象大小分常规页（<=64 KiB）与大对象页",
+  "badge": "Oilpan 内存布局",
+  "width": 1180,
+  "panels": [
+    {
+      "label": "Oilpan CppHeap 分页结构（每常规页 128 KiB = 2^17 B）",
+      "replicas": [
+        {
+          "label": "NormalPage（128 KiB）",
+          "role": "对象 <= 64 KiB",
+          "tone": "green",
+          "entries": [
+            {
+              "idx": "Hdr",
+              "term": "Page",
+              "cmd": "页头 + FreeList",
+              "state": "leader"
+            },
+            {
+              "idx": "Obj1",
+              "term": "GCed",
+              "cmd": "Header + C++",
+              "state": "committed"
+            },
+            {
+              "idx": "Obj2",
+              "term": "GCed",
+              "cmd": "Member<T> 屏障",
+              "state": "committed"
+            }
+          ]
+        },
+        {
+          "label": "LargePage（>64 KiB）",
+          "role": "独占页不搬迁",
+          "tone": "blue",
+          "entries": [
+            {
+              "idx": "Large",
+              "term": "Solo",
+              "cmd": "单一大对象独立映射",
+              "state": "committed"
+            }
+          ]
+        }
+      ],
+      "callout": "栈上用裸指针（保守栈扫描 CSS 保护），堆内用 Member<T>，堆外根用 Persistent<T>"
+    }
+  ]
+}

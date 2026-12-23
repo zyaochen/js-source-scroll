@@ -1,0 +1,42 @@
+{
+  "type": "matrix_diff",
+  "title": "【示意】外部内存放大与定时器泄漏量化对比：31 KiB 壳藏 1 GiB 与 14.6 分钟 OOM",
+  "subtitle": "两组可复算生产风险模型：未登记原生缓冲的 32,768x 盲区放大与 200 req/s 定时泄漏速率（calc/14.py）",
+  "badge": "算例对照",
+  "width": 1180,
+  "name_col_width": 205,
+  "name_col_title": "故障模型",
+  "columns": [
+    "JS 堆观测值",
+    "真实进程内存增量",
+    "放大倍率 / 增长速率",
+    "后果与止血关键"
+  ],
+  "rows": [
+    {
+      "name": "原生缓冲未登记",
+      "subtitle": "500 个 64 B 壳各持 2 MiB",
+      "badge": "放大 32,768x",
+      "tone": "red",
+      "cells": [
+        "仅 31.25 KiB",
+        "1,000 MiB 原生 RAM",
+        "原生/JS 体积比 32,768 倍",
+        "V8 不触发 GC -> 遭 OOMKill；须用 ExternalMemoryAccounter"
+      ]
+    },
+    {
+      "name": "定时器 + ALS 泄漏",
+      "subtitle": "200 req/s * 12 KiB/次",
+      "badge": "14.6 分钟 OOM",
+      "tone": "amber",
+      "cells": [
+        "heapUsed 每分钟 +140.62 MiB",
+        "每小时净增 8.24 GiB",
+        "2,400 KiB/s（140.62 MiB/min）",
+        "2 GiB 老生代 14.6 分钟耗尽；须清 Timeout 且裁剪 ALS Store"
+      ]
+    }
+  ],
+  "note": "注：以上 500 个包装器与 200 req/s 泄漏速率均为示意算例，完整推导公式见 calc/14.py。"
+}

@@ -1,0 +1,98 @@
+{
+  "type": "spacetime",
+  "title": "nodejs/node#66564 复盘：V8 14.6 CppHeap 采样为 0 致空闲 RSS 滞留 ~100 秒",
+  "subtitle": "Node v24.21 / v26.10 真实回归：HasLowEmbedderAllocationRate 误判阻断 MemoryReducer 及时缩容",
+  "badge": "公开生产事故",
+  "width": 1180,
+  "nodes": [
+    {
+      "id": "burst",
+      "label": "5 秒流量尖峰",
+      "role": "分配 ~1 GiB 临时对象",
+      "tone": "amber"
+    },
+    {
+      "id": "cpp",
+      "label": "CppHeap 采样器",
+      "role": "纯 JS 负载速率 = 0",
+      "tone": "blue"
+    },
+    {
+      "id": "mr",
+      "label": "V8 MemoryReducer",
+      "role": "判断是否空闲缩堆",
+      "tone": "red"
+    },
+    {
+      "id": "rss",
+      "label": "V8 256 KiB 页池",
+      "role": "PRE_FREED 滞留 ~100 s",
+      "tone": "red"
+    }
+  ],
+  "events": [
+    {
+      "node": "burst",
+      "t": 1,
+      "kind": "start",
+      "label": "突发结束、对象全部释放，服务转入空闲",
+      "tone": "amber"
+    },
+    {
+      "node": "cpp",
+      "t": 2,
+      "kind": "warn",
+      "label": "CppHeap 采样吞吐 = 0，被误算成满载分配",
+      "tone": "blue"
+    },
+    {
+      "node": "mr",
+      "t": 3,
+      "kind": "warn",
+      "label": "HasLowEmbedderAllocationRate 返回 false",
+      "tone": "red"
+    },
+    {
+      "node": "rss",
+      "t": 4,
+      "kind": "end",
+      "label": "数百 MiB 页滞留页池，直至 ~100 s 兜底才释放",
+      "tone": "red"
+    }
+  ],
+  "messages": [
+    {
+      "from": "burst",
+      "to": "mr",
+      "t1": 1,
+      "t2": 3,
+      "label": "请求进入低负载缩堆态",
+      "tone": "amber"
+    },
+    {
+      "from": "cpp",
+      "to": "mr",
+      "t1": 2,
+      "t2": 3,
+      "label": "mutator_speed=0 触发除零/极值误判",
+      "tone": "blue"
+    },
+    {
+      "from": "mr",
+      "to": "rss",
+      "t1": 3,
+      "t2": 4,
+      "label": "延迟触发缩堆 GC，监控误报泄漏",
+      "tone": "red"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "rss",
+      "t": 4,
+      "text": "排查「真泄漏 vs 页池滞留」必须观察空载 120 s 后 RSS 是否回落",
+      "side": "right",
+      "tone": "green"
+    }
+  ]
+}

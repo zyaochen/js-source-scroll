@@ -1,0 +1,78 @@
+{
+  "type": "matrix_diff",
+  "title": "Node.js 生产内存泄漏五大根因图谱：载体、特征与诊断信号",
+  "subtitle": "汇总 Node.js 后端最高发泄漏类型：除真泄漏外还需警惕 MemoryReducer 假泄漏滞留（#66564）",
+  "badge": "泄漏图谱",
+  "width": 1180,
+  "name_col_width": 185,
+  "name_col_title": "泄漏模式",
+  "columns": [
+    "底层保持链载体",
+    "memoryUsage 表现",
+    "典型触发代码",
+    "精准阻断手段"
+  ],
+  "rows": [
+    {
+      "name": "无界全局缓存",
+      "subtitle": "Map / Set / 数组",
+      "badge": "最高发",
+      "tone": "red",
+      "cells": [
+        "模块级闭包强引用",
+        "heapUsed 单调锯齿爬升",
+        "按 userId/URL 无限写入缓存",
+        "硬设 LRU 上限 + TTL 过期淘汰"
+      ]
+    },
+    {
+      "name": "EventEmitter 悬空监听",
+      "subtitle": "TLSSocket / 流 / 总线",
+      "badge": "11 个即告警",
+      "tone": "amber",
+      "cells": [
+        "emitter._events 回调数组",
+        "heapUsed 涨 + 匿名闭包堆积",
+        "每请求给长命对象 .on() 未 .off()",
+        "用 .once() / AbortSignal，禁乱设 Max(0)"
+      ]
+    },
+    {
+      "name": "Timer 与 ALS 捕获",
+      "subtitle": "knownTimersById",
+      "badge": "#53335 真实坑",
+      "tone": "red",
+      "cells": [
+        "Timeout + AsyncContextFrame",
+        "旧堆慢涨，快照见大量 Timeout",
+        "+setTimeout() 转原始值且未清理",
+        "升级 Node 修复版 + 显式 clearTimeout"
+      ]
+    },
+    {
+      "name": "闭包共享 Context",
+      "subtitle": "同作用域大对象连坐",
+      "badge": "隐蔽保活",
+      "tone": "amber",
+      "cells": [
+        "V8 单一词法 Context 槽位",
+        "heapUsed 出现意外大对象常驻",
+        "短命大对象与长命回调同作用域",
+        "拆分工厂函数或退出前手动置 null"
+      ]
+    },
+    {
+      "name": "堆外 C++ / 原生缓冲",
+      "subtitle": "zlib / N-API / Buffer",
+      "badge": "JS 快照看不见",
+      "tone": "blue",
+      "cells": [
+        "原生堆未 free 或忘减外部计数",
+        "rss/external 飙升而 heapUsed 平稳",
+        "原生扩展未绑定析构或流未 destroy",
+        "ExternalMemoryAccounter + jemalloc/eBPF"
+      ]
+    }
+  ],
+  "note": "注：升级 Node 24/26 若观察到流量停止后 RSS 滞留 ~100 s 后回落，应先对照 nodejs/node#66564 排除 MemoryReducer 回归。"
+}

@@ -1,0 +1,106 @@
+{
+  "type": "spacetime",
+  "title": "nodejs/node#53335 复盘：+setTimeout() 原始值转换如何永久钉死 AsyncLocalStorage 上下文",
+  "subtitle": "对照 Armin Ronacher 复盘与 Node.js timers.js：unenroll 清理遗漏 knownTimersById 导致闭包链全量泄漏",
+  "badge": "公开生产事故",
+  "width": 1180,
+  "nodes": [
+    {
+      "id": "req",
+      "label": "HTTP 请求 + ALS",
+      "role": "12 KiB 请求上下文",
+      "tone": "blue"
+    },
+    {
+      "id": "tm",
+      "label": "+setTimeout(cb)",
+      "role": "Symbol.toPrimitive",
+      "tone": "amber"
+    },
+    {
+      "id": "map",
+      "label": "knownTimersById",
+      "role": "全局强引用 Map",
+      "tone": "red"
+    },
+    {
+      "id": "fire",
+      "label": "定时器正常到期",
+      "role": "未调 clearTimeout",
+      "tone": "red"
+    }
+  ],
+  "events": [
+    {
+      "node": "req",
+      "t": 1,
+      "kind": "start",
+      "label": "在 AsyncLocalStorage.run() 内创建回调",
+      "tone": "blue"
+    },
+    {
+      "node": "tm",
+      "t": 2,
+      "kind": "warn",
+      "label": "框架把 Timeout 转数字 ID 写入全局表",
+      "tone": "amber"
+    },
+    {
+      "node": "fire",
+      "t": 3,
+      "kind": "warn",
+      "label": "正常触发后只摘链表，漏删 knownTimersById",
+      "tone": "red"
+    },
+    {
+      "node": "map",
+      "t": 4,
+      "kind": "end",
+      "label": "Timeout -> 回调 -> ALS Store 永久常驻老生代",
+      "tone": "red"
+    }
+  ],
+  "messages": [
+    {
+      "from": "req",
+      "to": "tm",
+      "t1": 1,
+      "t2": 2,
+      "label": "捕获当前 AsyncContextFrame",
+      "tone": "blue"
+    },
+    {
+      "from": "tm",
+      "to": "map",
+      "t1": 2,
+      "t2": 2,
+      "label": "knownTimersById[id] = timer",
+      "tone": "amber"
+    },
+    {
+      "from": "tm",
+      "to": "fire",
+      "t1": 2,
+      "t2": 3,
+      "label": "到期执行回调但未 clearTimeout",
+      "tone": "red"
+    },
+    {
+      "from": "fire",
+      "to": "map",
+      "t1": 3,
+      "t2": 4,
+      "label": "条目残留，每秒泄漏数 MiB",
+      "tone": "red"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "map",
+      "t": 4,
+      "text": "200 req/s * 12 KiB/次 仅 14.6 分钟即耗尽 2 GiB 老生代（calc/14.py）",
+      "side": "right",
+      "tone": "red"
+    }
+  ]
+}

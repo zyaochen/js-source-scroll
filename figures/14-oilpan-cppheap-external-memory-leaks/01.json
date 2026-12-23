@@ -1,0 +1,43 @@
+{
+  "type": "evolution_chain",
+  "title": "跨 JS 与 C++ 内存管理三代演进：孤立引用计数到 Oilpan 统一堆追踪",
+  "subtitle": "从 Blink DOM 循环引用泄漏与手工弱回调，到 V8 内建 CppHeap 统一三色标记与 Node.js 原生接入",
+  "badge": "演进脉络",
+  "width": 1180,
+  "steps": [
+    {
+      "era": "早期宿主桥接（2008–2015）",
+      "title": "V8 GC + C++ 引用计数双轨割裂",
+      "problem": "JS Wrapper 指向 C++，C++ 又强持 JS 回调，双方各管各的",
+      "breakthrough": "依赖 Persistent WeakCallback 与手工析构链打破环",
+      "new_pain": "跨界循环引用极易泄漏；析构次序错乱频繁诱发 C++ UAF",
+      "tone": "slate"
+    },
+    {
+      "era": "Unified Heap 与 Oilpan 库（2019–2023）",
+      "title": "V8 与 CppHeap 共享单次统一三色标记",
+      "problem": "跨界包装对象需把两侧引用图拉通，避免两遍标记割裂",
+      "breakthrough": "Oilpan 拆为独立 cppgc 库随 V8 交付，支持并发标记与跨界 TracedReference",
+      "new_pain": "Node.js 大量历史 BaseObject 仍沿用手工弱引用，迁入需渐进",
+      "tone": "blue"
+    },
+    {
+      "era": "Node.js v26.15.1 / V8 14.6",
+      "title": "V8 托管 CppHeap + ExternalMemoryAccounter",
+      "problem": "老旧 AdjustAmountOfExternalAllocatedMemory 易漏减；MemoryReducer 需感知 CppHeap",
+      "breakthrough": "Node.js 启用 CppgcMixin 与 AsyncContextFrame，推广 RAII ExternalMemoryAccounter",
+      "new_pain": "CppHeap 采样归零曾引发 v24/v26 空闲内存 100 s 滞留（#66564）",
+      "tone": "green"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "text": "Oilpan 页 128 KiB / 大对象 64 KiB（恰好是 V8 堆的一半）",
+      "tone": "amber"
+    },
+    {
+      "text": "AdjustAmountOfExternalAllocatedMemory 已标 V8_DEPRECATE_SOON",
+      "tone": "blue"
+    }
+  ]
+}

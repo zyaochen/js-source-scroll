@@ -1,0 +1,99 @@
+{
+  "type": "quorum_ring",
+  "mode": "quorum",
+  "title": "Unified Heap 跨界双向追踪：如何彻底消灭 JS <-> C++ 循环引用泄漏",
+  "subtitle": "对照 src/cppgc_helpers.h 与 cpp-heap.cc：同一轮三色标记穿过 CppHeapPointerTable 与 TracedReference",
+  "badge": "统一堆拓扑",
+  "width": 1180,
+  "body_height": 340,
+  "nodes": [
+    {
+      "id": "js",
+      "label": "JS 包装对象",
+      "tag": "V8 OLD_SPACE",
+      "angle": -90,
+      "tone": "blue"
+    },
+    {
+      "id": "tbl",
+      "label": "CppHeap 句柄表",
+      "tag": "沙箱外 512 MiB 表",
+      "angle": 0,
+      "tone": "green"
+    },
+    {
+      "id": "cpp",
+      "label": "CppgcMixin 对象",
+      "tag": "Oilpan 128 KiB 页",
+      "angle": 90,
+      "tone": "amber"
+    },
+    {
+      "id": "tr",
+      "label": "TracedReference",
+      "tag": "Trace() 回指 JS",
+      "angle": 180,
+      "tone": "blue"
+    }
+  ],
+  "groups": [
+    {
+      "label": "V8 JS 托管堆侧",
+      "members": [
+        "js",
+        "tbl"
+      ],
+      "tone": "blue"
+    },
+    {
+      "label": "Oilpan C++ 托管堆侧",
+      "members": [
+        "cpp",
+        "tr"
+      ],
+      "tone": "amber"
+    }
+  ],
+  "edges": [
+    {
+      "from": "js",
+      "to": "tbl",
+      "label": "Object::Wrap 句柄",
+      "tone": "blue",
+      "curve": 14
+    },
+    {
+      "from": "tbl",
+      "to": "cpp",
+      "label": "跨界标记 C++ 对象",
+      "tone": "green",
+      "curve": 14
+    },
+    {
+      "from": "cpp",
+      "to": "tr",
+      "label": "Member<T> / Trace()",
+      "tone": "amber",
+      "curve": 14
+    },
+    {
+      "from": "tr",
+      "to": "js",
+      "label": "仅在环可达时标活",
+      "tone": "blue",
+      "curve": 14
+    }
+  ],
+  "side_notes": [
+    {
+      "title": "打破孤立环",
+      "text": "当外部根断开后，JS<->C++ 孤岛环在单次统一标记后同为白色，双侧同时回收。",
+      "tone": "green"
+    },
+    {
+      "title": "禁止滥用 Persistent",
+      "text": "若在 C++ 里把 TracedReference 错写成强 Persistent<T>，会瞬间把整条环钉死成根。",
+      "tone": "red"
+    }
+  ]
+}

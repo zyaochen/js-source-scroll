@@ -1,0 +1,98 @@
+{
+  "type": "spacetime",
+  "title": "ExternalMemoryAccounter 外部内存反馈回路：防止 31 KiB JS 包装器藏匿 1 GiB 原生堆",
+  "subtitle": "对照 v8-external-memory-accounter.h 与 heap-controller.cc：向 V8 报告堆外增量以按时触发 Major GC",
+  "badge": "外部内存压力",
+  "width": 1180,
+  "nodes": [
+    {
+      "id": "addon",
+      "label": "Node zlib / 原生插件",
+      "role": "malloc 2 MiB 缓冲",
+      "tone": "amber"
+    },
+    {
+      "id": "acc",
+      "label": "ExternalMemoryAccounter",
+      "role": "Increase / Decrease",
+      "tone": "green"
+    },
+    {
+      "id": "ctrl",
+      "label": "V8 HeapLimits",
+      "role": "GlobalMemory 阈值",
+      "tone": "blue"
+    },
+    {
+      "id": "gc",
+      "label": "Orinoco Major GC",
+      "role": "回收失联包装器",
+      "tone": "green"
+    }
+  ],
+  "events": [
+    {
+      "node": "addon",
+      "t": 1,
+      "kind": "start",
+      "label": "创建 64 B JS 壳 + 2 MiB C++ 堆外缓冲",
+      "tone": "amber"
+    },
+    {
+      "node": "acc",
+      "t": 2,
+      "kind": "msg",
+      "label": "accounter.Increase(isolate, 2 MiB)",
+      "tone": "green"
+    },
+    {
+      "node": "ctrl",
+      "t": 3,
+      "kind": "warn",
+      "label": "外部内存跨过中断水位，请求 GC",
+      "tone": "blue"
+    },
+    {
+      "node": "gc",
+      "t": 4,
+      "kind": "end",
+      "label": "回收死包装器 -> 析构 free(2 MiB) 并 Decrease",
+      "tone": "green"
+    }
+  ],
+  "messages": [
+    {
+      "from": "addon",
+      "to": "acc",
+      "t1": 1,
+      "t2": 2,
+      "label": "同步登记原生分配字节数",
+      "tone": "amber"
+    },
+    {
+      "from": "acc",
+      "to": "ctrl",
+      "t1": 2,
+      "t2": 3,
+      "label": "UpdateExternalMemory(delta)",
+      "tone": "green"
+    },
+    {
+      "from": "ctrl",
+      "to": "gc",
+      "t1": 3,
+      "t2": 4,
+      "label": "HandleExternalMemoryInterrupt()",
+      "tone": "blue"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "acc",
+      "t": 2,
+      "text": "旧 API AdjustAmountOfExternalAllocatedMemory 已标弃用，新代码应走 RAII 风格 Accounter",
+      "side": "right",
+      "tone": "green"
+    }
+  ]
+}

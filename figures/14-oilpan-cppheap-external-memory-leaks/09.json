@@ -1,0 +1,106 @@
+{
+  "type": "decision_tree",
+  "title": "线上 Node.js 内存持续上涨：区分 JS 泄漏、原生堆泄漏与页池滞留的决策树",
+  "subtitle": "先比对 heapUsed、external 与 rss 三条曲线，再用三点快照或原生剖析器精准收口",
+  "badge": "排障路由",
+  "width": 1180,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "heapUsed 随 RSS 同步阶梯上涨吗？",
+      "detail": "对比 process.memoryUsage() 四项指标"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "流量归零静置 120 秒后 RSS 会自行回落吗？",
+      "detail": "排除 V8 页池与 MemoryReducer 滞留"
+    },
+    {
+      "id": "r1",
+      "kind": "recommend",
+      "label": "属空闲页池缓存滞留（对照 #66564），非业务泄漏",
+      "detail": "核查 Node 版本修复或评估 --memory-saver-mode",
+      "tone": "green"
+    },
+    {
+      "id": "r2",
+      "kind": "recommend",
+      "label": "做三点 Heap Snapshot 差值定位 JS 保持链",
+      "detail": "重点查全局 Map、EventEmitter _events、Timeout 与 ALS Store",
+      "tone": "blue"
+    },
+    {
+      "id": "q3",
+      "kind": "question",
+      "label": "heapUsed 平稳但 external/arrayBuffers 暴涨？",
+      "detail": "检查 Buffer/zlib/Wasm 或原生插件"
+    },
+    {
+      "id": "r3",
+      "kind": "recommend",
+      "label": "检查原生扩展 ExternalMemoryAccounter 与流关闭",
+      "detail": "确认 zlib/crypto/Buffer 流及时 destroy 并登记释放字节数",
+      "tone": "amber"
+    },
+    {
+      "id": "r4",
+      "kind": "recommend",
+      "label": "用 jemalloc prof / eBPF 查 C++ 原生堆与 glibc 碎片",
+      "detail": "heapUsed 与 external 均稳而 RSS 独涨时必查原生分配器",
+      "tone": "amber"
+    },
+    {
+      "id": "r5",
+      "kind": "antipattern",
+      "label": "切忌用 emitter.setMaxListeners(0) 屏蔽告警",
+      "detail": "11 监听器告警是最早期的泄漏哨兵，静默等于蒙眼狂奔",
+      "tone": "red"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "是（heapUsed 同步上涨）",
+      "tone": "blue"
+    },
+    {
+      "from": "q1",
+      "to": "q3",
+      "label": "否（heapUsed 长期平稳）",
+      "tone": "amber"
+    },
+    {
+      "from": "q2",
+      "to": "r1",
+      "label": "120 s 内大幅回落",
+      "tone": "green"
+    },
+    {
+      "from": "q2",
+      "to": "r2",
+      "label": "永不回落（确认真泄漏）",
+      "tone": "red"
+    },
+    {
+      "from": "q3",
+      "to": "r3",
+      "label": "external / arrayBuffers 飙升",
+      "tone": "amber"
+    },
+    {
+      "from": "q3",
+      "to": "r4",
+      "label": "仅 rss 独涨",
+      "tone": "red"
+    },
+    {
+      "from": "r2",
+      "to": "r5",
+      "label": "发现 MaxListenersExceededWarning",
+      "tone": "red"
+    }
+  ]
+}
