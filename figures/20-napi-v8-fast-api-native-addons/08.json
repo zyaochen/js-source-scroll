@@ -1,0 +1,84 @@
+{
+  "type": "spacetime",
+  "title": "非上下文安全插件（static 全局状态）在 Worker Threads 下的 UAF 崩溃链",
+  "subtitle": "把 napi_env 或 JS 构造器存在 C++ static 变量里，主线程正常但一开 Worker 就随机段错误",
+  "badge": "FIG 20-08",
+  "width": 1120,
+  "nodes": [
+    {
+      "id": "w1",
+      "label": "Worker #1",
+      "role": "env_1 先加载",
+      "tone": "blue"
+    },
+    {
+      "id": "st",
+      "label": "C++ static 变量",
+      "role": "全局共享指针",
+      "tone": "red"
+    },
+    {
+      "id": "w2",
+      "label": "Worker #2",
+      "role": "env_2 后加载",
+      "tone": "amber"
+    },
+    {
+      "id": "os",
+      "label": "OS / V8 堆",
+      "role": "内存保护",
+      "tone": "slate"
+    }
+  ],
+  "events": [
+    {
+      "node": "w1",
+      "t": 3,
+      "kind": "fault",
+      "label": "Worker #1 退出，env_1 销毁",
+      "tone": "red"
+    },
+    {
+      "node": "os",
+      "t": 5,
+      "kind": "fault",
+      "label": "跨 Isolate 悬垂解引用 -> SIGSEGV",
+      "tone": "red"
+    }
+  ],
+  "messages": [
+    {
+      "from": "w1",
+      "to": "st",
+      "t1": 1,
+      "t2": 1,
+      "label": "static g_ctor = napi_ref(env_1)",
+      "tone": "blue"
+    },
+    {
+      "from": "w2",
+      "to": "st",
+      "t1": 2,
+      "t2": 2,
+      "label": "复用同一个 .node 动态库，读到 g_ctor",
+      "tone": "amber"
+    },
+    {
+      "from": "w2",
+      "to": "os",
+      "t1": 4,
+      "t2": 5,
+      "label": "持 env_2 解引用属于已销毁 env_1 的句柄",
+      "tone": "red"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "st",
+      "t": 2,
+      "text": "唯一正解：用 napi_set_instance_data(env, data, finalize_cb) 按每个 env 独立托管状态",
+      "side": "right",
+      "tone": "green"
+    }
+  ]
+}

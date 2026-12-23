@@ -1,0 +1,66 @@
+{
+  "type": "matrix_diff",
+  "title": "四代 Node.js 原生扩展绑定技术对比（裸 V8 → NAN → Node-API → V8 Fast API）",
+  "subtitle": "ABI 稳定性与调用极限吞吐天然权衡：第三方扩展走 Node-API，运行时内建热路径走 Fast API",
+  "badge": "FIG 20-01",
+  "width": 1140,
+  "name_col_width": 185,
+  "name_col_title": "绑定方案",
+  "columns": [
+    "ABI 稳定性",
+    "单次调用开销（示意）",
+    "跨引擎（Electron/Bun/Deno）",
+    "推荐适用范围"
+  ],
+  "rows": [
+    {
+      "name": "裸 V8 C++ API",
+      "subtitle": "绑定 NODE_MODULE_VERSION",
+      "badge": "每大版必断",
+      "tone": "red",
+      "cells": [
+        "无（V8 升级即重编/改码）",
+        "~22 ns",
+        "差（紧耦合 V8 内部头）",
+        "仅限嵌入 V8 自身内部模块"
+      ]
+    },
+    {
+      "name": "NAN 宏垫片",
+      "subtitle": "源码级兼容层",
+      "badge": "历史过渡",
+      "tone": "amber",
+      "cells": [
+        "仅源码兼容，二进制仍断",
+        "~22 ns",
+        "仅支持 V8 系运行时",
+        "遗留旧插件逐步迁往 Node-API"
+      ]
+    },
+    {
+      "name": "Node-API (N-API)",
+      "subtitle": "NAPI_MODULE_VERSION = 1",
+      "badge": "永久 C ABI",
+      "tone": "green",
+      "cells": [
+        "跨 Node 8→26 零重编",
+        "~32 ns",
+        "极佳（Node/Electron/Bun/Deno）",
+        "所有第三方 C++/Rust(napi-rs) 插件"
+      ]
+    },
+    {
+      "name": "V8 Fast API",
+      "subtitle": "v8::CFunction::Make",
+      "badge": "直调 ~3 ns",
+      "tone": "blue",
+      "cells": [
+        "绑定 V8 JIT（非公开插件 ABI）",
+        "~3 ns（提速 7–10x）",
+        "仅限 V8 内置宿主绑定",
+        "Node 内建高频原语（crypto/histogram）"
+      ]
+    }
+  ],
+  "note": "源码定位：src/node_api.h:47（NAPI_MODULE_VERSION=1）、src/js_native_api.h（NAPI_VERSION=10）"
+}

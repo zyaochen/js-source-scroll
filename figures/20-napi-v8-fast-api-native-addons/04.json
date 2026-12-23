@@ -1,0 +1,92 @@
+{
+  "type": "spacetime",
+  "title": "ThreadSafeFunction（TSFN）跨线程安全唤醒与 #67421 异常竞态修复",
+  "subtitle": "后台 C++ 线程绝不可直调 V8；必须经 TSFN 队列 + uv_async_send 回到目标 Isolate 线程执行",
+  "badge": "FIG 20-04",
+  "width": 1120,
+  "nodes": [
+    {
+      "id": "bg",
+      "label": "C++ 工作线程",
+      "role": "无 V8 权限",
+      "tone": "amber"
+    },
+    {
+      "id": "q",
+      "label": "TSFN 有界队列",
+      "role": "mutex + uv_async",
+      "tone": "blue"
+    },
+    {
+      "id": "main",
+      "label": "目标 JS 线程",
+      "role": "持有 napi_env",
+      "tone": "green"
+    },
+    {
+      "id": "gc",
+      "label": "V8 异常/GC",
+      "role": "pending check",
+      "tone": "red"
+    }
+  ],
+  "events": [
+    {
+      "node": "bg",
+      "t": 1,
+      "kind": "start",
+      "label": "acquire + 产出原生结果指针",
+      "tone": "amber"
+    },
+    {
+      "node": "gc",
+      "t": 4,
+      "kind": "fault",
+      "label": "#67421：遗留 pending exception 遇 GC 崩",
+      "tone": "red"
+    }
+  ],
+  "messages": [
+    {
+      "from": "bg",
+      "to": "q",
+      "t1": 1,
+      "t2": 2,
+      "label": "napi_call_threadsafe_function(nonblocking)",
+      "tone": "amber"
+    },
+    {
+      "from": "q",
+      "to": "main",
+      "t1": 2,
+      "t2": 3,
+      "label": "uv_async_send 唤醒 libuv poll",
+      "tone": "blue"
+    },
+    {
+      "from": "main",
+      "to": "gc",
+      "t1": 3,
+      "t2": 4,
+      "label": "call_js_cb 建 Scope 并先清 pending 异常",
+      "tone": "green"
+    },
+    {
+      "from": "bg",
+      "to": "q",
+      "t1": 5,
+      "t2": 6,
+      "label": "napi_release_threadsafe_function 归零析构",
+      "tone": "blue"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "gc",
+      "t": 4,
+      "text": "Node v26.13.1 暴露 #67421：TSFN 分发遇 pending exception 触发 GC 崩溃，已通过先清除异常修复",
+      "side": "right",
+      "tone": "amber"
+    }
+  ]
+}

@@ -1,0 +1,102 @@
+{
+  "type": "state_machine",
+  "title": "HandleScope、EscapableHandleScope 与 napi_ref 对象生命周期状态机",
+  "subtitle": "循环内漏开 HandleScope 会把百万级临时 napi_value 钉到外层作用域结束；漏删 napi_ref 则永久泄漏",
+  "badge": "FIG 20-03",
+  "width": 1120,
+  "row_height": 150,
+  "states": [
+    {
+      "id": "enter",
+      "label": "进入原生回调",
+      "sub": "默认外层 Scope",
+      "row": 0,
+      "col": 0,
+      "tone": "blue"
+    },
+    {
+      "id": "inner",
+      "label": "循环内开 Scope",
+      "sub": "open_handle_scope",
+      "row": 0,
+      "col": 1,
+      "tone": "green"
+    },
+    {
+      "id": "esc",
+      "label": "逃逸单返回值",
+      "sub": "escape_handle",
+      "row": 0,
+      "col": 2,
+      "tone": "blue"
+    },
+    {
+      "id": "ref",
+      "label": "跨异步持久引用",
+      "sub": "napi_create_ref",
+      "row": 1,
+      "col": 0,
+      "tone": "amber"
+    },
+    {
+      "id": "free",
+      "label": "关闭/删除释放",
+      "sub": "close / delete_ref",
+      "row": 1,
+      "col": 1,
+      "tone": "green"
+    },
+    {
+      "id": "leak",
+      "label": "内存/句柄泄漏",
+      "sub": "1M 次占 45.8 MiB",
+      "row": 1,
+      "col": 2,
+      "tone": "red"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "enter",
+      "to": "inner",
+      "label": "大循环建局部 Scope",
+      "tone": "green"
+    },
+    {
+      "from": "inner",
+      "to": "esc",
+      "label": "需返回 1 个值",
+      "tone": "blue"
+    },
+    {
+      "from": "inner",
+      "to": "free",
+      "label": "每轮 close",
+      "tone": "green"
+    },
+    {
+      "from": "enter",
+      "to": "ref",
+      "label": "需跨 libuv 回调存活",
+      "tone": "amber"
+    },
+    {
+      "from": "ref",
+      "to": "free",
+      "label": "delete_reference",
+      "tone": "green"
+    },
+    {
+      "from": "enter",
+      "to": "leak",
+      "label": "循环漏 Scope / 漏删 ref",
+      "tone": "red"
+    }
+  ],
+  "guards_title": "HandleScope 与 Finalizer 三条安全守卫（js_native_api_v8.cc）",
+  "guards": [
+    "任何外部 C++/libuv 回调进入 JS 前必须自建 HandleScope，绝不能把局部句柄漏给全局作用域",
+    "一个 EscapableHandleScope 最多调用一次 napi_escape_handle，重复调用返回 napi_escape_called_twice",
+    "GC Finalizer 回调内禁止触发分配或调用改变 GC 状态的 JS，须经 node_api_post_finalizer 延迟执行"
+  ]
+}

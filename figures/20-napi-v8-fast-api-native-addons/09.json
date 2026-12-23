@@ -1,0 +1,93 @@
+{
+  "type": "decision_tree",
+  "title": "原生扩展技术选型与 C++/Rust 边界故障排障决策树",
+  "subtitle": "先判断是否真需要写原生代码（Wasm 常更安全），再按 ABI 稳定性、批处理粒度与沙箱兼容落地",
+  "badge": "FIG 20-09",
+  "width": 1140,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "需求是调用 OS/C 库（GPU/硬件/libvips），还是纯 CPU 算法？",
+      "detail": "评估崩溃隔离与跨平台分发成本"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "是否在 Electron/沙箱宿主运行，或存在高并发 Worker 加载？",
+      "detail": "检查外部 Buffer 与上下文安全约束"
+    },
+    {
+      "id": "q3",
+      "kind": "question",
+      "label": "线上症状是 RSS 爬升、CPU 卡边界还是随机 SIGSEGV？",
+      "detail": "结合 ASan 与 napi-rs 泄漏检测定位"
+    },
+    {
+      "id": "a1",
+      "kind": "answer",
+      "label": "优先 WebAssembly（见 JS-21）",
+      "detail": "零 node-gyp 编译依赖，内存沙箱不崩主进程",
+      "tone": "green"
+    },
+    {
+      "id": "a2",
+      "kind": "answer",
+      "label": "Node-API (C++ / napi-rs) + 预编译",
+      "detail": "用 napi_set_instance_data，禁 external_buffer",
+      "tone": "blue"
+    },
+    {
+      "id": "a3",
+      "kind": "answer",
+      "label": "补循环内 HandleScope / delete_ref",
+      "detail": "排查 libuv 回调漏 Scope 与 glibc 碎片",
+      "tone": "amber"
+    },
+    {
+      "id": "a4",
+      "kind": "answer",
+      "label": "批处理减跨界 + 修 TSFN/Finalizer",
+      "detail": "改传整块 Buffer；Finalizer 迁 post_finalizer",
+      "tone": "red"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "a1",
+      "label": "纯 CPU 计算 / 跨平台优先",
+      "tone": "green"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "必须调 OS / 现有 C/Rust 库",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "a2",
+      "label": "新建第三方原生插件",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "q3",
+      "label": "排查已有插件线上故障",
+      "tone": "amber"
+    },
+    {
+      "from": "q3",
+      "to": "a3",
+      "label": "RSS 爬升 / 句柄堆积",
+      "tone": "amber"
+    },
+    {
+      "from": "q3",
+      "to": "a4",
+      "label": "高频跨界慢 / SIGSEGV",
+      "tone": "red"
+    }
+  ]
+}

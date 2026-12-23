@@ -1,0 +1,84 @@
+{
+  "type": "log_tape",
+  "title": "V8 Fast API（v8::CFunction::Make）绕过 Slow Callback 的零开销直调链路",
+  "subtitle": "deps/v8/include/v8-fast-api-calls.h：Turboshaft JIT 直接按 C 调用约定把未装箱标量压入寄存器直跳 C++",
+  "badge": "FIG 20-05",
+  "width": 1120,
+  "panels": [
+    {
+      "label": "传统 Slow Callback（~22 ns）vs V8 Fast API（~3 ns，如 FastTimingSafeEqual）",
+      "replicas": [
+        {
+          "label": "Slow Path（全量装箱）",
+          "role": "FunctionCallbackInfo",
+          "tone": "red",
+          "entries": [
+            {
+              "idx": "1",
+              "term": "装箱",
+              "cmd": "包装 v8::Value 数组",
+              "state": "leader"
+            },
+            {
+              "idx": "2",
+              "term": "建帧",
+              "cmd": "ExitFrame+Scope",
+              "state": "leader"
+            },
+            {
+              "idx": "3",
+              "term": "拆箱",
+              "cmd": "C++ 校验并拆箱",
+              "state": "uncommitted"
+            }
+          ]
+        },
+        {
+          "label": "Fast Path（JIT 直跳）",
+          "role": "v8::CFunction::Make",
+          "tone": "green",
+          "entries": [
+            {
+              "idx": "1",
+              "term": "特化",
+              "cmd": "JIT 校验入参未装箱类型",
+              "state": "committed"
+            },
+            {
+              "idx": "2",
+              "term": "直调",
+              "cmd": "直接 CALL C++ 函数地址",
+              "state": "leader"
+            },
+            {
+              "idx": "3",
+              "term": "返回",
+              "cmd": "标量经寄存器直返 JS",
+              "state": "committed"
+            }
+          ]
+        },
+        {
+          "label": "慢路径回退 + 快照登记",
+          "role": "FastApiCallbackOptions",
+          "tone": "blue",
+          "entries": [
+            {
+              "idx": "退",
+              "term": "fallback",
+              "cmd": "复杂分支走慢路径",
+              "state": "committed"
+            },
+            {
+              "idx": "表",
+              "term": "注册",
+              "cmd": "快照外部表登记",
+              "state": "committed"
+            }
+          ]
+        }
+      ],
+      "callout": "V8 12.6 起解除早期限制：Fast API 现已支持直接抛 JS 异常与重入，不再只限纯无副作用计算"
+    }
+  ]
+}

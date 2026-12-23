@@ -1,0 +1,78 @@
+{
+  "type": "log_tape",
+  "title": "Node-API（N-API）C ABI 隔离层架构与句柄生命周期模型",
+  "subtitle": "所有 V8 内部对象隐藏在不透明指针 napi_env / napi_value 背后，由 libnode 动态符号表导出",
+  "badge": "FIG 20-02",
+  "width": 1120,
+  "panels": [
+    {
+      "label": "业务插件 (.node) -> Node-API C ABI 边界 -> V8 14.6 内部对象",
+      "replicas": [
+        {
+          "label": "原生插件层（C++/Rust）",
+          "role": "仅依赖纯 C 头文件",
+          "tone": "green",
+          "entries": [
+            {
+              "idx": "env",
+              "term": "每 Worker",
+              "cmd": "napi_env 禁止跨线程",
+              "state": "leader"
+            },
+            {
+              "idx": "state",
+              "term": "上下文安全",
+              "cmd": "set_instance_data",
+              "state": "committed"
+            }
+          ]
+        },
+        {
+          "label": "C ABI 句柄池（V8 映射）",
+          "role": "js_native_api_v8.cc",
+          "tone": "blue",
+          "entries": [
+            {
+              "idx": "局部",
+              "term": "Scope",
+              "cmd": "v8::HandleScope 栈",
+              "state": "committed"
+            },
+            {
+              "idx": "逃逸",
+              "term": "Escape",
+              "cmd": "EscapableHandleScope",
+              "state": "committed"
+            },
+            {
+              "idx": "持久",
+              "term": "Ref",
+              "cmd": "napi_ref 需手动删",
+              "state": "leader"
+            }
+          ]
+        },
+        {
+          "label": "跨线程回调桥（TSFN）",
+          "role": "uv_async 唤醒主循环",
+          "tone": "amber",
+          "entries": [
+            {
+              "idx": "后台",
+              "term": "C++ 线程",
+              "cmd": "call_threadsafe_fn",
+              "state": "committed"
+            },
+            {
+              "idx": "回收",
+              "term": "析构",
+              "cmd": "env_cleanup_hook",
+              "state": "committed"
+            }
+          ]
+        }
+      ],
+      "callout": "硬红线：严禁在文件作用域 static 全局变量缓存 napi_env 或 JS 对象——Worker 卸载立刻 UAF 崩溃"
+    }
+  ]
+}

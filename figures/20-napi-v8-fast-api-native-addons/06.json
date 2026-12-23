@@ -1,0 +1,66 @@
+{
+  "type": "matrix_diff",
+  "title": "1,000 万次跨边界调用开销与百万迭代 HandleScope 泄漏定量对照",
+  "subtitle": "来源：calc/20.py（64 位非压缩 Node.js 示意模型）",
+  "badge": "FIG 20-06",
+  "width": 1140,
+  "name_col_width": 210,
+  "name_col_title": "边界调用 / 泄漏模型",
+  "columns": [
+    "单次开销 / 单槽尺寸",
+    "1,000 万次 / 100 万次总耗",
+    "相对倍差",
+    "工程优化杠杆"
+  ],
+  "rows": [
+    {
+      "name": "V8 Fast API (CFunction)",
+      "subtitle": "寄存器直传未装箱",
+      "badge": "30.0 ms",
+      "tone": "green",
+      "cells": [
+        "~3.0 ns / 次",
+        "30.0 ms（1,000 万次）",
+        "1.0x（最快）",
+        "高频标量/TypedArray 核（内建）"
+      ]
+    },
+    {
+      "name": "V8 Slow Callback",
+      "subtitle": "FunctionCallbackInfo",
+      "badge": "220.0 ms",
+      "tone": "amber",
+      "cells": [
+        "~22.0 ns / 次",
+        "220.0 ms（1,000 万次）",
+        "7.3x 慢于 Fast",
+        "批处理摊薄跨界次数"
+      ]
+    },
+    {
+      "name": "Node-API (N-API)",
+      "subtitle": "稳定 C ABI 间接层",
+      "badge": "320.0 ms",
+      "tone": "blue",
+      "cells": [
+        "~32.0 ns / 次",
+        "320.0 ms（1,000 万次）",
+        "10.7x 慢于 Fast",
+        "传整块 TypedArray 批算，忌逐元素调"
+      ]
+    },
+    {
+      "name": "循环漏开 HandleScope",
+      "subtitle": "100 万次局部 napi_value",
+      "badge": "滞留 45.8 MiB",
+      "tone": "red",
+      "cells": [
+        "8 B 句柄 + 40 B JS 对象",
+        "7.6 MiB 句柄 + 38.1 MiB 堆",
+        "总计 45.8 MiB 峰",
+        "每批 256–1024 次开关局部 Scope"
+      ]
+    }
+  ],
+  "note": "黄金法则：跨 JS/Native 边界的优化核心不是放弃 N-API，而是把「逐元素调 100 万次」改成「传 1 个 Buffer 算完返回」"
+}

@@ -1,0 +1,47 @@
+{
+  "type": "evolution_chain",
+  "title": "Electron V8 Memory Cage 击穿外部 Buffer 与 Node-API 沙箱适配（2022–2026）",
+  "subtitle": "electron/electron#35801：即使 C ABI 不变，V8 内存安全沙箱也重写了外部指针的语义边界",
+  "badge": "FIG 20-07",
+  "width": 1140,
+  "steps": [
+    {
+      "era": "2017 · Node 8/10",
+      "title": "Node-API 冻结 ABI=1",
+      "problem": "每次升级 V8 全生态原生插件都要 node-gyp 重编",
+      "breakthrough": "抽象纯 C ABI 与外部 Buffer 零拷贝接口",
+      "new_pain": "假设宿主任意 malloc 指针都能直接塞进 V8 ArrayBuffer",
+      "tone": "blue"
+    },
+    {
+      "era": "2022-09 · Electron #35801",
+      "title": "V8 Memory Cage 撞断插件",
+      "problem": "Electron 20/21 开启 V8 沙箱禁止笼外裸指针",
+      "breakthrough": "sharp 等重度插件调用 external_buffer 直接报错",
+      "new_pain": "社区质疑 Node-API 跨宿主 ABI 承诺被打破",
+      "tone": "red"
+    },
+    {
+      "era": "2023 · Node-API 规范补强",
+      "title": "NO_EXTERNAL_BUFFERS_ALLOWED",
+      "problem": "插件编译期无法感知目标宿主是否禁用外部 Buffer",
+      "breakthrough": "js_native_api.h:432 引入编译期宏与安全拷贝回退",
+      "new_pain": "Electron 场景多一次 memcpy，换取沙箱安全",
+      "tone": "amber"
+    },
+    {
+      "era": "2024-2026 · Rust/napi-rs",
+      "title": "预编译 + 上下文安全常态化",
+      "problem": "node-gyp 依赖 Python/编译器链条脆弱易断",
+      "breakthrough": "napi-rs 预发多平台二进制 + 默认避坑外部指针",
+      "new_pain": "多线程 TSFN 与 Worker 析构顺序仍需严测",
+      "tone": "green"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "text": "源码证据：src/js_native_api.h:432 与 src/node_api.h:122 均用 #ifndef NODE_API_NO_EXTERNAL_BUFFERS_ALLOWED 守卫",
+      "tone": "amber"
+    }
+  ]
+}
