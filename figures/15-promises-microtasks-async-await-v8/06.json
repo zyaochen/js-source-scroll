@@ -1,0 +1,66 @@
+{
+  "type": "matrix_diff",
+  "title": "四种异步调度 API 精确对比：nextTick、queueMicrotask、setImmediate 与 setTimeout(0)",
+  "subtitle": "对照 Node.js v26.15.1 task_queues.js 与 libuv 阶段顺序：选错队列轻则乱序、重则饿死 I/O",
+  "badge": "API 选型对照",
+  "width": 1180,
+  "name_col_width": 185,
+  "name_col_title": "调度原语",
+  "columns": [
+    "所属队列与执行时机",
+    "与 Promise 微任务顺序",
+    "是否会饿死 libuv I/O",
+    "推荐工程场景"
+  ],
+  "rows": [
+    {
+      "name": "process.nextTick()",
+      "subtitle": "Node 专有 FixedQueue",
+      "badge": "最高优先级",
+      "tone": "red",
+      "cells": [
+        "当前 JS 栈清空后立即执行",
+        "永远早于 Promise.then",
+        "是（递归调用彻底饿死 I/O）",
+        "仅限兼容旧 Node API，官方不推荐新代码用"
+      ]
+    },
+    {
+      "name": "queueMicrotask() / Promise",
+      "subtitle": "V8 MicrotaskQueue",
+      "badge": "标准微任务",
+      "tone": "amber",
+      "cells": [
+        "nextTick 排空后、返回 libuv 前",
+        "按 FIFO 严格同队排队",
+        "是（无限 .then 同样饿死 I/O）",
+        "跨浏览器/Node 一致的极短异步状态衔接"
+      ]
+    },
+    {
+      "name": "setImmediate()",
+      "subtitle": "libuv Check 阶段",
+      "badge": "防饥饿首选",
+      "tone": "green",
+      "cells": [
+        "本轮 I/O Poll 结束后立即触发",
+        "晚于全部微任务与本轮 I/O",
+        "否（每轮必让出事件循环给 I/O）",
+        "CPU 密集任务分片切片、递归异步让出主线程"
+      ]
+    },
+    {
+      "name": "setTimeout(fn, 0)",
+      "subtitle": "libuv Timers 阶段",
+      "badge": "最小 1 ms 钳位",
+      "tone": "blue",
+      "cells": [
+        "下一轮 Timers 阶段（Node 内部钳位 1 ms）",
+        "晚于全部微任务",
+        "否",
+        "真实延时控制（不要当零延迟分片工具）"
+      ]
+    }
+  ],
+  "note": "注：PR nodejs/node#37484 已正式更新官方文档，建议优先用标准 queueMicrotask 替代 process.nextTick，用 setImmediate 做大任务切片。"
+}

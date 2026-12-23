@@ -1,0 +1,98 @@
+{
+  "type": "spacetime",
+  "title": "async/await 演进对比：3 Microtask 旧路径 vs 现代 V8 1 Microtask 直达",
+  "subtitle": "对照 v8.dev/blog/fast-async 与 builtins-async-function-gen.cc：省去 2 个临时 Promise 与 2 轮调度",
+  "badge": "执行时序对比",
+  "width": 1180,
+  "nodes": [
+    {
+      "id": "fn",
+      "label": "async 函数体",
+      "role": "遇到 await p",
+      "tone": "blue"
+    },
+    {
+      "id": "res",
+      "label": "PromiseResolve",
+      "role": "检查 p 是否原生",
+      "tone": "green"
+    },
+    {
+      "id": "mq",
+      "label": "MicrotaskQueue",
+      "role": "环形队列 Checkpoint",
+      "tone": "amber"
+    },
+    {
+      "id": "gen",
+      "label": "AsyncFunctionResume",
+      "role": "恢复生成器帧",
+      "tone": "green"
+    }
+  ],
+  "events": [
+    {
+      "node": "fn",
+      "t": 1,
+      "kind": "start",
+      "label": "暂停 JSGeneratorObject 并交出控制权",
+      "tone": "blue"
+    },
+    {
+      "node": "res",
+      "t": 2,
+      "kind": "msg",
+      "label": "p 为原生 Promise -> 直接复用不包装",
+      "tone": "green"
+    },
+    {
+      "node": "mq",
+      "t": 3,
+      "kind": "msg",
+      "label": "仅入队 1 条 PromiseReactionJob（无 throwaway）",
+      "tone": "amber"
+    },
+    {
+      "node": "gen",
+      "t": 4,
+      "kind": "end",
+      "label": "1 Tick 后原地恢复 async 后续语句",
+      "tone": "green"
+    }
+  ],
+  "messages": [
+    {
+      "from": "fn",
+      "to": "res",
+      "t1": 1,
+      "t2": 2,
+      "label": "AsyncFunctionAwait(p)",
+      "tone": "blue"
+    },
+    {
+      "from": "res",
+      "to": "mq",
+      "t1": 2,
+      "t2": 3,
+      "label": "挂 Reaction(promise=undef)",
+      "tone": "green"
+    },
+    {
+      "from": "mq",
+      "to": "gen",
+      "t1": 3,
+      "t2": 4,
+      "label": "PerformCheckpoint 弹出执行",
+      "tone": "amber"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "mq",
+      "t": 3,
+      "text": "若是自定义 thenable（非原生 Promise），仍需额外 1 个 ResolveThenableJob 微任务",
+      "side": "right",
+      "tone": "amber"
+    }
+  ]
+}

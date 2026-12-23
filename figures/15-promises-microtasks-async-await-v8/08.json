@@ -1,0 +1,42 @@
+{
+  "type": "matrix_diff",
+  "title": "【示意】微任务饥饿与 Promise.race 泄漏双模型对比（calc/15.py）",
+  "subtitle": "40,000 次连续 nextTick 导致 200 ms 事件循环阻塞 vs setImmediate 切片 1.0 ms；5,000 race/s 泄漏 4.02 GiB/h",
+  "badge": "算例对照",
+  "width": 1180,
+  "name_col_width": 205,
+  "name_col_title": "模式对比",
+  "columns": [
+    "调度 / 分配行为",
+    "事件循环最大阻塞 / 增长",
+    "对健康检查与堆影响",
+    "修复后实算结果"
+  ],
+  "rows": [
+    {
+      "name": "递归 nextTick 饥饿",
+      "subtitle": "40,000 次 * 5 us",
+      "badge": "阻塞 200 ms",
+      "tone": "red",
+      "cells": [
+        "连续在 nextTick 自我入队",
+        "libuv Poll 被饿死 200.0 ms",
+        "P99 暴涨，探针超时摘流",
+        "改 setImmediate 每 200 条切片 -> 1.0 ms（降 200x）"
+      ]
+    },
+    {
+      "name": "长命 Promise.race",
+      "subtitle": "5,000 req/s * 240 B",
+      "badge": "4.02 GiB/h",
+      "tone": "amber",
+      "cells": [
+        "每请求挂 48 B Reaction + 192 B 闭包",
+        "68.66 MiB/min（1800 万节点/h）",
+        "老生代单调上涨终致 OOM",
+        "改 AbortSignal.timeout / 显式注销 -> 0 B 累积"
+      ]
+    }
+  ],
+  "note": "注：以上 40,000 次链与 5,000 req/s 为示意算例，完整推导公式见 calc/15.py。"
+}

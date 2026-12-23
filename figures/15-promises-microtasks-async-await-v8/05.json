@@ -1,0 +1,66 @@
+{
+  "type": "log_tape",
+  "title": "V8 MicrotaskQueue 环形缓冲区与 Node.js processTicksAndRejections 双轨排空",
+  "subtitle": "对照 microtask-queue.h 与 task_queues.js:72-109：nextTick 固定块队列总在 V8 微任务之前排干",
+  "badge": "调度队列布局",
+  "width": 1180,
+  "panels": [
+    {
+      "label": "Node.js 每次 JS->C++ 边界返回时的内层排空循环（task_queues.js:72-108）",
+      "replicas": [
+        {
+          "label": "1. nextTick FixedQueue",
+          "role": "高优优先彻底清空",
+          "tone": "red",
+          "entries": [
+            {
+              "idx": "T1",
+              "term": "nextTick",
+              "cmd": "先排空全部 nextTick",
+              "state": "leader"
+            },
+            {
+              "idx": "T2",
+              "term": "递归",
+              "cmd": "新入队继续本轮跑",
+              "state": "leader"
+            }
+          ]
+        },
+        {
+          "label": "2. V8 MicrotaskQueue",
+          "role": "2^k 环形数组",
+          "tone": "blue",
+          "entries": [
+            {
+              "idx": "M1",
+              "term": "Promise",
+              "cmd": "runMicrotasks()",
+              "state": "committed"
+            },
+            {
+              "idx": "M2",
+              "term": "嵌套",
+              "cmd": "再插 nextTick 回到 1",
+              "state": "committed"
+            }
+          ]
+        },
+        {
+          "label": "3. Rejections 检查",
+          "role": "全部空后才交 libuv",
+          "tone": "amber",
+          "entries": [
+            {
+              "idx": "R1",
+              "term": "Check",
+              "cmd": "处理未捕获拒绝",
+              "state": "committed"
+            }
+          ]
+        }
+      ],
+      "callout": "只要 1 或 2 持续自我生产，循环永不退出——libuv 的 Timer、I/O 与 setImmediate 彻底饿死"
+    }
+  ]
+}

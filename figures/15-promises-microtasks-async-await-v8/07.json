@@ -1,0 +1,98 @@
+{
+  "type": "spacetime",
+  "title": "nodejs/node#17469 复盘：长命信号 Promise 反复参与 Promise.race 引发 Reaction 链 OOM",
+  "subtitle": "JS Promise 没有退订（unthen）原语，每次 race 都在长命 Pending Promise 上永久叠加 48 B 节点与闭包",
+  "badge": "公开内存泄漏",
+  "width": 1180,
+  "nodes": [
+    {
+      "id": "sig",
+      "label": "shutdownPromise",
+      "role": "常驻 Pending",
+      "tone": "amber"
+    },
+    {
+      "id": "req",
+      "label": "5,000 req/s 循环",
+      "role": "Promise.race([r, sig])",
+      "tone": "blue"
+    },
+    {
+      "id": "chain",
+      "label": "Reaction 单链表",
+      "role": "只增不减无退订",
+      "tone": "red"
+    },
+    {
+      "id": "heap",
+      "label": "V8 OLD_SPACE",
+      "role": "1h 堆积 1800 万节点",
+      "tone": "red"
+    }
+  ],
+  "events": [
+    {
+      "node": "sig",
+      "t": 1,
+      "kind": "start",
+      "label": "进程启动创建永不 settle 的停机信号",
+      "tone": "amber"
+    },
+    {
+      "node": "req",
+      "t": 2,
+      "kind": "msg",
+      "label": "每个请求调用 Promise.race([fetch(), sig])",
+      "tone": "blue"
+    },
+    {
+      "node": "chain",
+      "t": 3,
+      "kind": "warn",
+      "label": "请求早已完成，但 sig 上 Reaction 无法卸载",
+      "tone": "red"
+    },
+    {
+      "node": "heap",
+      "t": 4,
+      "kind": "end",
+      "label": "每分钟净增 68.66 MiB，4.02 GiB/h 直奔 OOM",
+      "tone": "red"
+    }
+  ],
+  "messages": [
+    {
+      "from": "req",
+      "to": "sig",
+      "t1": 2,
+      "t2": 2,
+      "label": "sig.then(onFulfill, onReject)",
+      "tone": "blue"
+    },
+    {
+      "from": "sig",
+      "to": "chain",
+      "t1": 2,
+      "t2": 3,
+      "label": "头插新 PromiseReaction + Capability",
+      "tone": "red"
+    },
+    {
+      "from": "chain",
+      "to": "heap",
+      "t1": 3,
+      "t2": 4,
+      "label": "全链晋升老生代无法被 GC 回收",
+      "tone": "red"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "chain",
+      "t": 3,
+      "text": "根治方案：用 AbortController / AbortSignal + removeEventListener 替代长命 Promise.race",
+      "side": "right",
+      "tone": "green"
+    }
+  ]
+}

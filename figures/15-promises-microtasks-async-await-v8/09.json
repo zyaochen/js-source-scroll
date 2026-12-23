@@ -1,0 +1,94 @@
+{
+  "type": "decision_tree",
+  "title": "线上遭遇事件循环卡死、Promise 泄漏或 unhandledRejection 崩溃时的排障决策树",
+  "subtitle": "先测 Event Loop Delay 与微任务耗时，再分流治理饥饿、Reaction 累积与未捕获拒绝",
+  "badge": "排障路由",
+  "width": 1180,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "症状是 I/O 超时卡顿、堆上涨还是进程直接崩溃？",
+      "detail": "结合 monitorEventLoopDelay 与日志分流"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "CPU 火焰图是否大片落在 processTicksAndRejections？",
+      "detail": "检查 nextTick 与 runMicrotasks 占比"
+    },
+    {
+      "id": "r1",
+      "kind": "recommend",
+      "label": "把递归 nextTick/微任务改为 setImmediate 分片让出",
+      "detail": "确保每批回调耗时 < 1–5 ms，放行 libuv Poll 与 Timers",
+      "tone": "green"
+    },
+    {
+      "id": "r2",
+      "kind": "recommend",
+      "label": "排查同步长计算或阻塞 C++ 调用",
+      "detail": "将同步加密/压缩/JSON 大解析移入异步或 worker_threads",
+      "tone": "blue"
+    },
+    {
+      "id": "r3",
+      "kind": "recommend",
+      "label": "Heap Snapshot 搜 PromiseReaction 治理 Promise.race",
+      "detail": "替换长命 Promise.race 为 AbortController + .finally(clearTimeout)",
+      "tone": "amber"
+    },
+    {
+      "id": "r4",
+      "kind": "recommend",
+      "label": "为全部并发 Promise 补全错误处理并查 --trace-warnings",
+      "detail": "避免裸悬空 Promise；用 Promise.allSettled 或显式 .catch()",
+      "tone": "green"
+    },
+    {
+      "id": "r5",
+      "kind": "antipattern",
+      "label": "切忌用空 process.on('unhandledRejection', ()=>{}) 吞错",
+      "detail": "静默吞掉异常会让状态机半残且隐藏底层连接/锁泄漏",
+      "tone": "red"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "I/O 超时 / Event Loop Delay 飙升",
+      "tone": "red"
+    },
+    {
+      "from": "q1",
+      "to": "r3",
+      "label": "老生代缓慢爬升",
+      "tone": "amber"
+    },
+    {
+      "from": "q1",
+      "to": "r4",
+      "label": "未捕获拒绝触发进程退出",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "r1",
+      "label": "是（微任务/nextTick 持续排空）",
+      "tone": "green"
+    },
+    {
+      "from": "q2",
+      "to": "r2",
+      "label": "否（单帧同步业务代码阻塞）",
+      "tone": "blue"
+    },
+    {
+      "from": "r4",
+      "to": "r5",
+      "label": "图省事加全局空监听器",
+      "tone": "red"
+    }
+  ]
+}

@@ -1,0 +1,93 @@
+{
+  "type": "state_machine",
+  "title": "JSPromise 不可逆三态机与 unhandledRejection 延迟告警时机",
+  "subtitle": "对照 js-promise.tq 与 lib/internal/process/promises.js：has_handler 位决定是否进入未处理拒绝队列",
+  "badge": "状态机",
+  "width": 1180,
+  "row_height": 150,
+  "states": [
+    {
+      "id": "pend",
+      "label": "kPending (0)",
+      "sub": "reactions_or_result=链表",
+      "row": 0,
+      "col": 0,
+      "tone": "amber"
+    },
+    {
+      "id": "ful",
+      "label": "kFulfilled (1)",
+      "sub": "原地覆写 value，不可逆",
+      "row": 0,
+      "col": 1,
+      "tone": "green"
+    },
+    {
+      "id": "rej",
+      "label": "kRejected (2)",
+      "sub": "原地覆写 reason，不可逆",
+      "row": 1,
+      "col": 1,
+      "tone": "red"
+    },
+    {
+      "id": "job",
+      "label": "MicrotaskQueue 入队",
+      "sub": "PromiseReactionJob",
+      "row": 0,
+      "col": 2,
+      "tone": "blue"
+    },
+    {
+      "id": "unh",
+      "label": "未处理拒绝队列",
+      "sub": "has_handler == false",
+      "row": 1,
+      "col": 2,
+      "tone": "red"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "pend",
+      "to": "ful",
+      "label": "resolve(val) 反转链表",
+      "tone": "green",
+      "curve": -12
+    },
+    {
+      "from": "pend",
+      "to": "rej",
+      "label": "reject(err) 反转链表",
+      "tone": "red",
+      "curve": 0
+    },
+    {
+      "from": "ful",
+      "to": "job",
+      "label": "有 Reaction -> 入微任务",
+      "tone": "blue",
+      "curve": -12
+    },
+    {
+      "from": "rej",
+      "to": "job",
+      "label": "has_handler=true",
+      "tone": "blue",
+      "curve": 0
+    },
+    {
+      "from": "rej",
+      "to": "unh",
+      "label": "has_handler=false -> 本轮末检查",
+      "tone": "red",
+      "curve": 0
+    }
+  ],
+  "guards_title": "源码不变量（js-promise.tq:17-29 & task_queues.js:104-107）",
+  "guards": [
+    "dcheck(Status() == kPending)：一旦 Fulfilled/Rejected，后续重复 resolve/reject 静默忽略",
+    "同步附加 .catch() 立即置 has_handler=true；异步挂载晚于本轮检查点即触发默认崩毁",
+    "Node.js 15+ 默认 unhandled-rejections=throw，未捕获拒绝直接终止进程"
+  ]
+}

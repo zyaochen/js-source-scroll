@@ -1,0 +1,43 @@
+{
+  "type": "evolution_chain",
+  "title": "V8 异步微任务三代演进：3 Tick 包装到 1 Tick 零开销异步栈",
+  "subtitle": "从 ES2017 初版每次 await 造 3 个 Promise 与 3 轮微任务，到 V8 7.2 单 Tick 优化及 V8 14.6 AsyncContextFrame",
+  "badge": "演进脉络",
+  "width": 1180,
+  "steps": [
+    {
+      "era": "ES2017 早期实现（V8 < 7.2）",
+      "title": "每次 await 3 个 Promise + 3 微任务",
+      "problem": "规范要求无条件新建包装 Promise 与 throwaway Promise",
+      "breakthrough": "异步控制流摆脱回调地狱，语义贴近同步写法",
+      "new_pain": "async/await 吞吐明显落后手写 .then() 链，且错误栈断裂",
+      "tone": "slate"
+    },
+    {
+      "era": "TC39 修订与 V8 7.2（2018–2023）",
+      "title": "1 Tick 零额外封装 + 零开销异步栈",
+      "problem": "原生 Promise 被重复包装导致多余微任务调度与堆分配",
+      "breakthrough": "直接复用原生 Promise，省去 throwaway，按 PromiseReaction 链逆推异步栈",
+      "new_pain": "Node.js nextTick 与 Microtask 双轨并行仍易引发 I/O 饥饿",
+      "tone": "blue"
+    },
+    {
+      "era": "Node.js v26.15.1 / V8 14.6",
+      "title": "Torque 化内建 + AsyncContextFrame 原生传递",
+      "problem": "async_hooks 追踪 Promise 钩子拖慢吞吐",
+      "breakthrough": "PromiseReaction 内置 embedder_data 槽原生透传 ALS 上下文，环形队列零锁排空",
+      "new_pain": "Promise.race 不可退订泄漏与递归微任务饿死事件循环仍是高频坑",
+      "tone": "green"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "text": "await 原生 Promise: 3 ticks -> 1 tick，省 112 B/次（64 位 Node）",
+      "tone": "green"
+    },
+    {
+      "text": "Node.js nextTick 优先级永远高于 Promise 微任务",
+      "tone": "amber"
+    }
+  ]
+}

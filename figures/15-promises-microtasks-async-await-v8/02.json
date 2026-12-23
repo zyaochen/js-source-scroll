@@ -1,0 +1,84 @@
+{
+  "type": "log_tape",
+  "title": "JSPromise（56 B）与 PromiseReaction（48 B）位级结构与单链反转",
+  "subtitle": "对照 js-promise.tq 与 promise.tq：Pending 期存 LIFO Reaction 链，Settled 后原地覆写结果值",
+  "badge": "对象内存布局",
+  "width": 1180,
+  "panels": [
+    {
+      "label": "JSPromise（56 B，Node.js 64 位非压缩）",
+      "replicas": [
+        {
+          "label": "对象头 + Embedder",
+          "role": "24 B + 16 B = 40 B",
+          "tone": "slate",
+          "entries": [
+            {
+              "idx": "0..39",
+              "term": "40 B",
+              "cmd": "JSObject + 2 宿主槽",
+              "state": "committed"
+            }
+          ]
+        },
+        {
+          "label": "核心两槽（16 B）",
+          "role": "双态复用 + 31 位标",
+          "tone": "blue",
+          "entries": [
+            {
+              "idx": "+40",
+              "term": "8 B",
+              "cmd": "reactions_or_result",
+              "state": "leader"
+            },
+            {
+              "idx": "+48",
+              "term": "8 B",
+              "cmd": "flags(2b态+1b+27bID)",
+              "state": "committed"
+            }
+          ]
+        }
+      ],
+      "callout": "Pending 时头插 PromiseReaction；Settle 时反转链表保证 FIFO 唤醒顺序"
+    },
+    {
+      "label": "PromiseReaction（48 B Struct）",
+      "replicas": [
+        {
+          "label": "Reaction 节点",
+          "role": "6 * 8 B 槽位",
+          "tone": "amber",
+          "entries": [
+            {
+              "idx": "ALS",
+              "term": "8 B",
+              "cmd": "AsyncContextFrame",
+              "state": "committed"
+            },
+            {
+              "idx": "Next",
+              "term": "8 B",
+              "cmd": "下个 Reaction/0",
+              "state": "committed"
+            },
+            {
+              "idx": "CB",
+              "term": "16 B",
+              "cmd": "fulfill / reject",
+              "state": "leader"
+            },
+            {
+              "idx": "Dst",
+              "term": "8 B",
+              "cmd": "子 Promise 或 undef",
+              "state": "committed"
+            }
+          ]
+        }
+      ],
+      "callout": "fast await 路径下 promise_or_capability 直接置 undefined 零分配！"
+    }
+  ]
+}
