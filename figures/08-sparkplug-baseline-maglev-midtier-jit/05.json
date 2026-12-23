@@ -1,0 +1,78 @@
+{
+  "type": "matrix_diff",
+  "title": "编译速度十倍阶梯拉开，Maglev 居中承接中热代码",
+  "subtitle": "V8 14.6 四级执行管线在触发门槛、IR、寄存器分配、代码膨胀与吞吐的权衡",
+  "badge": "四层对比",
+  "width": 1300,
+  "name_col_title": "执行层级",
+  "name_col_width": 185,
+  "col_weights": [
+    1.2,
+    1.35,
+    1.25,
+    1.1,
+    1.25
+  ],
+  "columns": [
+    "触发阈值",
+    "前端 IR 形态",
+    "寄存器分配与拆箱",
+    "编译速度量级",
+    "典型收益与定位"
+  ],
+  "rows": [
+    {
+      "name": "Ignition",
+      "subtitle": "Tier 0 · 解释器",
+      "badge": "冷启动",
+      "tone": "slate",
+      "cells": [
+        "首次调用（0 次）",
+        "212 条变长累加器字节码",
+        "无；全 Tagged 虚拟寄存器",
+        "最快（仅 AST→BC）",
+        "极低内存占用，采集反馈"
+      ]
+    },
+    {
+      "name": "Sparkplug",
+      "subtitle": "Tier 1 · 无 IR 基线",
+      "badge": "去分发",
+      "tone": "amber",
+      "cells": [
+        "8 × len（4 KiB 批）",
+        "无 IR，单遍 switch 吐汇编",
+        "无；共享解释器 6 槽栈帧",
+        "比 Maglev 快 ~10x",
+        "消分发税；Speedometer +41%"
+      ]
+    },
+    {
+      "name": "Maglev",
+      "subtitle": "Tier 2 · 中层 SSA",
+      "badge": "主力中坚",
+      "tone": "blue",
+      "cells": [
+        "400×len（OSR 100）",
+        "线性 CFG SSA + KNA 边表",
+        "单遍线性分配 + Smi/F64 拆箱",
+        "比 TurboFan 快 ~10x",
+        "热路径逼近峰值，能耗 -10%"
+      ]
+    },
+    {
+      "name": "TurboFan / Shaft",
+      "subtitle": "Tier 3 · 峰值优化",
+      "badge": "极限峰值",
+      "tone": "green",
+      "cells": [
+        "16000×len（OSR 800）",
+        "Sea-of-Nodes → Turboshaft",
+        "全局线性扫描 + 逃逸/范围",
+        "最慢（~100x Sparkplug）",
+        "JetStream 4.35x 峰值算力"
+      ]
+    }
+  ],
+  "note": "来源：v8.dev/blog/maglev (2023)、Node.js v26.15.1 deps/v8/src/flags/flag-definitions.h、calc/08.py"
+}

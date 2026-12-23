@@ -1,0 +1,151 @@
+{
+  "type": "spacetime",
+  "title": "七条后台编译线程分流任务，主线程仅在安全点安装代码",
+  "subtitle": "ConcurrentBaseline(1) + MaglevDispatcher(2) + OptimizingCompile(4) 三池并发时序",
+  "badge": "并发编译",
+  "width": 1260,
+  "lane_height": 96,
+  "nodes": [
+    {
+      "id": "main",
+      "label": "JS 主线程",
+      "role": "TieringManager / StackGuard",
+      "tone": "ink",
+      "icon": "crown"
+    },
+    {
+      "id": "sp",
+      "label": "Sparkplug 后台池",
+      "role": "max 1 线程 · 4 KiB 批",
+      "tone": "amber",
+      "icon": "bolt"
+    },
+    {
+      "id": "mg",
+      "label": "Maglev 后台池",
+      "role": "max 2 线程 · 后台析构",
+      "tone": "blue",
+      "icon": "server"
+    },
+    {
+      "id": "tf",
+      "label": "TurboFan 后台池",
+      "role": "max 4 线程 · 8 槽队列",
+      "tone": "green",
+      "icon": "server"
+    }
+  ],
+  "messages": [
+    {
+      "from": "main",
+      "to": "sp",
+      "t1": 0.6,
+      "t2": 1.3,
+      "label": "4 KiB 批 → CompileBatch",
+      "tone": "amber"
+    },
+    {
+      "from": "sp",
+      "to": "main",
+      "t1": 2.4,
+      "t2": 3.0,
+      "label": "RequestInstallBaseline",
+      "tone": "amber",
+      "dashed": true
+    },
+    {
+      "from": "main",
+      "to": "mg",
+      "t1": 3.3,
+      "t2": 4.0,
+      "label": "400 次 → EnqueueJob",
+      "tone": "blue"
+    },
+    {
+      "from": "mg",
+      "to": "main",
+      "t1": 5.5,
+      "t2": 6.1,
+      "label": "RequestInstallMaglev",
+      "tone": "blue",
+      "dashed": true
+    },
+    {
+      "from": "main",
+      "to": "mg",
+      "t1": 6.5,
+      "t2": 7.1,
+      "label": "转交 destruction_queue",
+      "tone": "slate",
+      "dashed": true
+    },
+    {
+      "from": "main",
+      "to": "tf",
+      "t1": 7.2,
+      "t2": 7.9,
+      "label": "16000 次 → TryQueue(≤8)",
+      "tone": "green"
+    },
+    {
+      "from": "tf",
+      "to": "main",
+      "t1": 9.1,
+      "t2": 9.7,
+      "label": "Finalize + CommitDeps",
+      "tone": "green",
+      "dashed": true
+    }
+  ],
+  "events": [
+    {
+      "node": "sp",
+      "t": 1.8,
+      "label": "单遍汇编",
+      "tone": "amber",
+      "kind": "dot",
+      "pos": "above"
+    },
+    {
+      "node": "mg",
+      "t": 4.7,
+      "label": "建图+线性分配+汇编",
+      "tone": "blue",
+      "kind": "dot",
+      "pos": "above"
+    },
+    {
+      "node": "main",
+      "t": 6.2,
+      "label": "Finalize+装入",
+      "tone": "blue",
+      "kind": "commit",
+      "pos": "above"
+    },
+    {
+      "node": "tf",
+      "t": 8.5,
+      "label": "TurboFan/Shaft 优化",
+      "tone": "green",
+      "kind": "dot",
+      "pos": "above"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "main",
+      "t": 3.1,
+      "text": "仅在 StackGuard 安全点安装代码，不阻塞热循环",
+      "side": "top",
+      "tone": "amber"
+    },
+    {
+      "node": "tf",
+      "t": 8.5,
+      "text": "front_running 将重复请求的热点任务前移至队列头",
+      "side": "bottom",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：baseline-batch-compiler.cc、maglev-concurrent-dispatcher.cc、optimizing-compile-dispatcher.cc"
+}

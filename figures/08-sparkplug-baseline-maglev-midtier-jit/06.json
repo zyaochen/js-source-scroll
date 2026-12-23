@@ -1,0 +1,59 @@
+{
+  "type": "evolution_chain",
+  "title": "Maglev 单遍建图与线性分配避开慢速节点海",
+  "subtitle": "MaglevCompiler::Compile 后台管线：从字节码+反馈直出机器码的六段快道",
+  "badge": "Maglev 管线",
+  "width": 1240,
+  "cols": 3,
+  "steps": [
+    {
+      "era": "阶段 1 · GraphBuilding",
+      "title": "字节码预扫 + 特化 SSA 建图",
+      "problem": "通用图再多轮降级太慢",
+      "breakthrough": "读 FeedbackVector 一步吐 CheckMaps/LoadField，挂 KnownNodeAspects",
+      "new_pain": "循环 Phi 输入类型须延后回填",
+      "tone": "blue"
+    },
+    {
+      "era": "阶段 2 · Truncation & Phi",
+      "title": "位截断与循环 Phi 拆箱",
+      "problem": "循环变量默认 Tagged 引发频繁装箱",
+      "breakthrough": "反向传播 Truncation + MaglevPhiRepresentationSelector 选 Int32/Float64",
+      "new_pain": "跨循环类型变化会触发去优化",
+      "tone": "teal"
+    },
+    {
+      "era": "阶段 3 · DeadCode & Liveness",
+      "title": "死块清理与线性活跃区间",
+      "problem": "图构建与拆箱残留死节点",
+      "breakthrough": "单遍 MultiProcessor 同步扫死节点、算最大调用栈深与 next_use",
+      "new_pain": "仅保留线性近似活跃区间",
+      "tone": "amber"
+    },
+    {
+      "era": "阶段 4 · StraightForwardRegAlloc",
+      "title": "单遍前向寄存器分配",
+      "problem": "传统图着色/全局拆分耗时过高",
+      "breakthrough": "按基本块线性前推，溢出挑 next_use 最远者，落定即溢出",
+      "new_pain": "合并点插入 GapMove 协调寄存器",
+      "tone": "blue"
+    },
+    {
+      "era": "阶段 5 · CodeAssembly",
+      "title": "后台组装机器码与去优化表",
+      "problem": "主线程代码生成拖慢事件循环",
+      "breakthrough": "maglev_build_code_on_background 在后台直出指令与 DeoptData",
+      "new_pain": "仍需主线程提交弱引用与依赖",
+      "tone": "green"
+    },
+    {
+      "era": "阶段 6 · Finalize & Dispose",
+      "title": "主线程装入 + 后台析构",
+      "problem": "析构 Zone 与句柄表耗时高",
+      "breakthrough": "主线程 Commit 依赖后立刻转交 destruction_queue_ 后台销毁",
+      "new_pain": "依赖失效即回退 kBailedOutDueToDependencyChange",
+      "tone": "slate"
+    }
+  ],
+  "note": "来源：deps/v8/src/maglev/maglev-compiler.cc L70–280、maglev-concurrent-dispatcher.cc L365–389"
+}

@@ -1,0 +1,106 @@
+{
+  "type": "state_machine",
+  "title": "预算从八次到一万六千次，IC 变动即重计五百次退避",
+  "subtitle": "TieringManager::InterruptBudgetFor 与 OnInterruptTick 四级状态流转（V8 14.6 默认值）",
+  "badge": "预算调度",
+  "width": 1220,
+  "row_height": 135,
+  "states": [
+    {
+      "id": "ign_nofbv",
+      "label": "Ignition（无 FBV）",
+      "sub": "预算 = 8 × len",
+      "row": 0,
+      "col": 0,
+      "tone": "slate"
+    },
+    {
+      "id": "sparkplug",
+      "label": "Sparkplug 基线",
+      "sub": "4 KiB 批量并发编译",
+      "row": 0,
+      "col": 1,
+      "tone": "amber"
+    },
+    {
+      "id": "maglev",
+      "label": "Maglev 中层优化",
+      "sub": "预算 = 400 × len",
+      "row": 0,
+      "col": 2,
+      "tone": "blue"
+    },
+    {
+      "id": "turbofan",
+      "label": "TurboFan / Turboshaft",
+      "sub": "覆盖为 16000 × len",
+      "row": 0,
+      "col": 3,
+      "tone": "green"
+    },
+    {
+      "id": "osr_mg",
+      "label": "Maglev OSR",
+      "sub": "循环回边 100 × len",
+      "row": 1,
+      "col": 1,
+      "tone": "teal"
+    },
+    {
+      "id": "osr_tf",
+      "label": "TurboFan OSR",
+      "sub": "覆盖为 800 × len",
+      "row": 1,
+      "col": 3,
+      "tone": "purple"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "ign_nofbv",
+      "to": "sparkplug",
+      "label": "扣尽 8×len：建 FBV + 入批",
+      "tone": "amber"
+    },
+    {
+      "from": "sparkplug",
+      "to": "maglev",
+      "label": "扣尽 400×len（Android 1000）",
+      "tone": "blue"
+    },
+    {
+      "from": "maglev",
+      "to": "turbofan",
+      "label": "扣尽 16000×len（原 3000）",
+      "tone": "green"
+    },
+    {
+      "from": "sparkplug",
+      "to": "osr_mg",
+      "label": "JumpLoop 提 osr_urgency",
+      "tone": "teal"
+    },
+    {
+      "from": "osr_mg",
+      "to": "osr_tf",
+      "label": "osr_from_maglev = true",
+      "tone": "purple"
+    },
+    {
+      "from": "maglev",
+      "to": "sparkplug",
+      "label": "Eager/Lazy Deopt 退回",
+      "tone": "red",
+      "dashed": true,
+      "curve": 28
+    }
+  ],
+  "guards_title": "核心不变量与节流守卫（tiering-manager.cc）",
+  "guards": [
+    "IC 变更退避：NotifyICChanged 将预算拉回至少 500 × len，防止多态尚未收敛就盲目编译",
+    "体量封顶：bytecode_length > 60 KiB（61440 B）时预算返回 INT_MAX/2，永久跳过 Maglev 与 TurboFan",
+    "编译互斥：tiering_in_progress 或 osr_tiering_in_progress 为真时直接返回，避免同一函数重复入队",
+    "PGO 档位：kEarlyMaglev/Turbofan 缩短至 30 × len，kDelayMaglev 拉长至 (500 + 600) × len = 1100 × len"
+  ],
+  "note": "来源：Node.js v26.15.1 deps/v8/src/execution/tiering-manager.cc、flag-definitions.h、calc/08.py"
+}

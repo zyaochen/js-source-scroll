@@ -1,0 +1,135 @@
+{
+  "type": "spacetime",
+  "title": "退出直接等待后台线程，停在 GC 屏障就会永久死锁",
+  "subtitle": "Node.js #64274 / #66171：并发 Sparkplug/Maglev 编译分配撞上 process.exit() 互等环路",
+  "badge": "公开事故复盘",
+  "width": 1260,
+  "lane_height": 98,
+  "nodes": [
+    {
+      "id": "main",
+      "label": "Node 主线程",
+      "role": "process.exit() → DisposePlatform",
+      "tone": "red",
+      "icon": "crown"
+    },
+    {
+      "id": "worker",
+      "label": "V8Worker 编译线程",
+      "role": "Concurrent Sparkplug / Maglev",
+      "tone": "blue",
+      "icon": "bolt"
+    },
+    {
+      "id": "barrier",
+      "label": "V8 CollectionBarrier",
+      "role": "AwaitCollectionBackground",
+      "tone": "amber",
+      "icon": "clock"
+    },
+    {
+      "id": "fix",
+      "label": "PR #66171 修复路径",
+      "role": "NodePlatform::Shutdown 回调",
+      "tone": "green",
+      "icon": "server"
+    }
+  ],
+  "messages": [
+    {
+      "from": "worker",
+      "to": "barrier",
+      "t1": 0.8,
+      "t2": 1.8,
+      "label": "后台分配满 → 投递前台 GC",
+      "tone": "blue"
+    },
+    {
+      "from": "worker",
+      "to": "barrier",
+      "t1": 2.1,
+      "t2": 2.9,
+      "label": "Parked 等主线程 GC 唤醒",
+      "tone": "amber",
+      "dashed": true
+    },
+    {
+      "from": "main",
+      "to": "worker",
+      "t1": 3.4,
+      "t2": 4.5,
+      "label": "Shutdown → uv_thread_join()",
+      "tone": "red"
+    },
+    {
+      "from": "main",
+      "to": "fix",
+      "t1": 6.5,
+      "t2": 7.3,
+      "label": "关停回调检出 GC 请求",
+      "tone": "green"
+    },
+    {
+      "from": "fix",
+      "to": "barrier",
+      "t1": 7.6,
+      "t2": 8.4,
+      "label": "LowMemoryNotification() 跑 GC",
+      "tone": "green"
+    },
+    {
+      "from": "barrier",
+      "to": "worker",
+      "t1": 8.6,
+      "t2": 9.4,
+      "label": "唤醒后台线程退出",
+      "tone": "green",
+      "dashed": true
+    }
+  ],
+  "events": [
+    {
+      "node": "worker",
+      "t": 3.0,
+      "t2": 5.8,
+      "label": "卡死在 cond_wait",
+      "tone": "red",
+      "kind": "gc_pause",
+      "pos": "above"
+    },
+    {
+      "node": "main",
+      "t": 4.6,
+      "t2": 5.8,
+      "label": "0% CPU 永久死锁",
+      "tone": "red",
+      "kind": "gc_pause",
+      "pos": "above"
+    },
+    {
+      "node": "fix",
+      "t": 9.5,
+      "label": "30/30 通过",
+      "tone": "green",
+      "kind": "commit",
+      "pos": "below"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "main",
+      "t": 5.1,
+      "text": "旧版不销毁 Isolate 也不跑前台 GC，互等卡死（51/2122 复现）",
+      "side": "top",
+      "tone": "red"
+    },
+    {
+      "node": "fix",
+      "t": 7.9,
+      "text": "v26.15.1 src/node_platform.cc L562–569 主动触发 GC 破环",
+      "side": "bottom",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：nodejs/node#64274、nodejs/node#66171、Node.js v26.15.1 src/node_platform.cc L552–578"
+}

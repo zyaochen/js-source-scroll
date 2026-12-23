@@ -1,0 +1,111 @@
+{
+  "type": "log_tape",
+  "title": "Maglev 以单切分点分离指针与原始值，免维护位图",
+  "subtitle": "寄存器溢出槽位划分为 Tagged 与 Untagged 两段，用单一边界值替代逐指令 Safepoint 位图",
+  "badge": "栈帧与溢出",
+  "width": 1220,
+  "panels": [
+    {
+      "label": "Maglev 优化栈帧溢出区布局（单切分点）与寄存器溢出策略对比",
+      "replicas": [
+        {
+          "label": "Maglev 溢出栈帧",
+          "role": "单切分点分区（Tagged / Untagged）",
+          "tone": "blue",
+          "commit_idx": 4,
+          "entries": [
+            {
+              "idx": "S0",
+              "cmd": "Tagged: obj",
+              "state": "committed"
+            },
+            {
+              "idx": "S1",
+              "cmd": "Tagged: map",
+              "state": "committed"
+            },
+            {
+              "idx": "S2",
+              "cmd": "Tagged: ctx",
+              "state": "committed"
+            },
+            {
+              "idx": "S3",
+              "cmd": "Tagged: arr",
+              "state": "committed"
+            },
+            {
+              "idx": "S4",
+              "cmd": "Raw: i32 i",
+              "state": "normal"
+            },
+            {
+              "idx": "S5",
+              "cmd": "Raw: f64 x",
+              "state": "normal"
+            },
+            {
+              "idx": "S6",
+              "cmd": "Raw: f64 y",
+              "state": "normal"
+            },
+            {
+              "idx": "S7",
+              "cmd": "OutArg[0]",
+              "state": "ghost"
+            }
+          ]
+        },
+        {
+          "label": "TurboFan 溢出栈帧",
+          "role": "每 Safepoint 独立 GC 位图",
+          "tone": "amber",
+          "entries": [
+            {
+              "idx": "S0",
+              "cmd": "Tagged: obj",
+              "state": "committed"
+            },
+            {
+              "idx": "S1",
+              "cmd": "Raw: i32 i",
+              "state": "normal"
+            },
+            {
+              "idx": "S2",
+              "cmd": "Tagged: ctx",
+              "state": "committed"
+            },
+            {
+              "idx": "S3",
+              "cmd": "Raw: f64 x",
+              "state": "normal"
+            },
+            {
+              "idx": "S4",
+              "cmd": "复用 S1→Tag",
+              "state": "conflict"
+            },
+            {
+              "idx": "S5",
+              "cmd": "Raw: f64 y",
+              "state": "normal"
+            },
+            {
+              "idx": "S6",
+              "cmd": "复用 S3→Tag",
+              "state": "conflict"
+            },
+            {
+              "idx": "S7",
+              "cmd": "SafepointMap",
+              "state": "conflict"
+            }
+          ]
+        }
+      ],
+      "callout": "S3 与 S4 之间即唯一切分点：GC 仅扫左侧 Tagged 区，免去逐调用点位图；寄存器耗尽时优先丢弃多副本，其次溢出 next_use 最远值。"
+    }
+  ],
+  "note": "来源：v8.dev/blog/maglev (2023)、deps/v8/src/maglev/maglev-regalloc.cc L1295–1303, L1782–1825"
+}

@@ -1,0 +1,123 @@
+{
+  "type": "decision_tree",
+  "title": "内联预算与第四层路由按函数体量与调用热度逐层裁决",
+  "subtitle": "Maglev 急切/非急切内联门槛（flag-definitions.h）与 --turbolev 第四层前端切换",
+  "badge": "内联与演进",
+  "width": 1240,
+  "nodes": [
+    {
+      "id": "root",
+      "kind": "question",
+      "label": "字节码体量与目标层级",
+      "detail": "len ≤ 60 KiB 且已采反馈？",
+      "tone": "ink"
+    },
+    {
+      "id": "skip_big",
+      "kind": "antipattern",
+      "label": "巨型函数跳过优化",
+      "detail": "len > 60 KiB → 停在 Sparkplug",
+      "tone": "red"
+    },
+    {
+      "id": "q_tier",
+      "kind": "question",
+      "label": "当前编译目标层级？",
+      "detail": "Maglev 中层 vs Tier-4 峰值",
+      "tone": "blue"
+    },
+    {
+      "id": "q_inline",
+      "kind": "question",
+      "label": "Maglev 内联体量判定",
+      "detail": "是否 ≤ 27 B 小函数（含 F64 ≤ 75 B）？",
+      "tone": "blue"
+    },
+    {
+      "id": "eager",
+      "kind": "recommend",
+      "label": "急切内联（Eager）",
+      "detail": "总预算 3000 B，硬深度上限 10",
+      "tone": "green"
+    },
+    {
+      "id": "regular",
+      "kind": "recommend",
+      "label": "常规单态/多态内联",
+      "detail": "单函数 ≤100 B，累计 ≤920 B，频率 ≥0.95",
+      "tone": "teal"
+    },
+    {
+      "id": "q_tlev",
+      "kind": "question",
+      "label": "是否开启 --turbolev？",
+      "detail": "V8 14.6 默认 false",
+      "tone": "amber"
+    },
+    {
+      "id": "tf_legacy",
+      "kind": "recommend",
+      "label": "经典 TurboFan → Turboshaft",
+      "detail": "Sea-of-Nodes 前端转 Turboshaft",
+      "tone": "amber"
+    },
+    {
+      "id": "turbolev",
+      "kind": "recommend",
+      "label": "Turbolev（Maglev → Shaft）",
+      "detail": "非急切内联深度 50 + 范围分析直出",
+      "tone": "green"
+    }
+  ],
+  "edges": [
+    {
+      "from": "root",
+      "to": "skip_big",
+      "label": "len > 60 KiB",
+      "tone": "red"
+    },
+    {
+      "from": "root",
+      "to": "q_tier",
+      "label": "可优化",
+      "tone": "blue"
+    },
+    {
+      "from": "q_tier",
+      "to": "q_inline",
+      "label": "Tier 2 · Maglev",
+      "tone": "blue"
+    },
+    {
+      "from": "q_tier",
+      "to": "q_tlev",
+      "label": "Tier 3 · 峰值层",
+      "tone": "amber"
+    },
+    {
+      "from": "q_inline",
+      "to": "eager",
+      "label": "小函数（≤27/75 B）",
+      "tone": "green"
+    },
+    {
+      "from": "q_inline",
+      "to": "regular",
+      "label": "常规热调（深度 ≤1）",
+      "tone": "teal"
+    },
+    {
+      "from": "q_tlev",
+      "to": "tf_legacy",
+      "label": "默认 false",
+      "tone": "amber"
+    },
+    {
+      "from": "q_tlev",
+      "to": "turbolev",
+      "label": "开启 --turbolev",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：flag-definitions.h L702–752, L1739–1752、pipeline.cc L781–806、turbolev-frontend-pipeline.cc L297–322"
+}

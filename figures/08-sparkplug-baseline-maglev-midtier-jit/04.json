@@ -1,0 +1,120 @@
+{
+  "type": "log_tape",
+  "title": "Sparkplug 复用解释器六槽帧头，免去栈帧重构",
+  "subtitle": "UnoptimizedFrameConstants（x64 8 B 指针）：FP 以下 6 槽固定头仅第 5 槽语义切换",
+  "badge": "零重构栈帧",
+  "width": 1220,
+  "panels": [
+    {
+      "label": "Ignition 与 Sparkplug 帧布局逐槽对照（高地址 → 低地址，单槽 8 B，固定头共 48 B）",
+      "replicas": [
+        {
+          "label": "Ignition 解释器帧",
+          "role": "InterpreterFrameConstants",
+          "tone": "slate",
+          "entries": [
+            {
+              "idx": "FP+8",
+              "cmd": "Return Addr",
+              "state": "normal"
+            },
+            {
+              "idx": "FP+0",
+              "cmd": "Caller FP",
+              "state": "normal"
+            },
+            {
+              "idx": "FP-8",
+              "cmd": "JS Context",
+              "state": "committed"
+            },
+            {
+              "idx": "FP-16",
+              "cmd": "JSFunction",
+              "state": "committed"
+            },
+            {
+              "idx": "FP-24",
+              "cmd": "Arg Count",
+              "state": "committed"
+            },
+            {
+              "idx": "FP-32",
+              "cmd": "BytecodeArr",
+              "state": "committed"
+            },
+            {
+              "idx": "FP-40",
+              "cmd": "BytecodeOff",
+              "state": "conflict"
+            },
+            {
+              "idx": "FP-48",
+              "cmd": "FeedbackVec",
+              "state": "committed"
+            },
+            {
+              "idx": "FP-56",
+              "cmd": "r0 .. rN",
+              "state": "normal"
+            }
+          ]
+        },
+        {
+          "label": "Sparkplug 基线帧",
+          "role": "BaselineFrameConstants",
+          "tone": "amber",
+          "entries": [
+            {
+              "idx": "FP+8",
+              "cmd": "Return Addr",
+              "state": "normal"
+            },
+            {
+              "idx": "FP+0",
+              "cmd": "Caller FP",
+              "state": "normal"
+            },
+            {
+              "idx": "FP-8",
+              "cmd": "JS Context",
+              "state": "committed"
+            },
+            {
+              "idx": "FP-16",
+              "cmd": "JSFunction",
+              "state": "committed"
+            },
+            {
+              "idx": "FP-24",
+              "cmd": "Arg Count",
+              "state": "committed"
+            },
+            {
+              "idx": "FP-32",
+              "cmd": "BytecodeArr",
+              "state": "committed"
+            },
+            {
+              "idx": "FP-40",
+              "cmd": "FeedbackCell",
+              "state": "conflict"
+            },
+            {
+              "idx": "FP-48",
+              "cmd": "FeedbackVec",
+              "state": "committed"
+            },
+            {
+              "idx": "FP-56",
+              "cmd": "r0 .. rN",
+              "state": "normal"
+            }
+          ]
+        }
+      ],
+      "callout": "唯一差别在 FP-40（ExpressionIndex -2）：Ignition 存实时字节码偏移，Sparkplug 存 FeedbackCell 供快速扣预算，改用 VLQ 压缩的 BytecodeOffsetTable 双向映射 PC 与字节码偏移，OSR 互切几乎零翻译。"
+    }
+  ],
+  "note": "来源：deps/v8/src/execution/frame-constants.h L792–843、baseline-compiler.h L30–48、builtins-x64.cc L1818–1875"
+}

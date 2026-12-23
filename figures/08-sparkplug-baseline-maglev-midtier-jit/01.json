@@ -1,0 +1,55 @@
+{
+  "type": "evolution_chain",
+  "title": "四级分层填平冷热鸿沟，Maglev 正接管第四层前端",
+  "subtitle": "V8 执行管线 2017–2026 演进：Ignition → Sparkplug → Maglev → Turbolev",
+  "badge": "JS-08 导读",
+  "width": 1240,
+  "cols": 4,
+  "steps": [
+    {
+      "era": "2017 · V8 5.9",
+      "title": "双层：Ignition + TurboFan",
+      "problem": "冷启动解释慢，TurboFan 等 3000 次且编译重",
+      "breakthrough": "统一字节码前端，回收 1/3 基线代码堆",
+      "new_pain": "中热 Web/CLI 函数永远摸不到优化层",
+      "tone": "slate"
+    },
+    {
+      "era": "2021 · V8 9.1",
+      "title": "三层：引入 Sparkplug",
+      "problem": "Ignition 字节码解码与分发跳表有下限",
+      "breakthrough": "无 IR 单遍直译，8 次触发，共享解释器栈帧",
+      "new_pain": "不拆箱不内联，吞吐远低于 TurboFan",
+      "tone": "amber"
+    },
+    {
+      "era": "2023 · V8 11.7",
+      "title": "四层：引入 Maglev",
+      "problem": "Sparkplug 与 TurboFan 间横亘百倍编译鸿沟",
+      "breakthrough": "单遍 CFG SSA + 线性分配，400 次触发，快 10x",
+      "new_pain": "V8 同时维护三套 IR 前端（BC/Sea/Maglev）",
+      "tone": "blue"
+    },
+    {
+      "era": "2025–2026 · V8 14.6",
+      "title": "收敛：Turbolev 路线",
+      "problem": "Sea-of-Nodes 前端内存与编译税仍高",
+      "breakthrough": "Maglev 图直入 Turboshaft，--turbolev 试验",
+      "new_pain": "需补齐范围分析与 50 层深度非急切内联",
+      "tone": "green"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "title": "阈值改写效应",
+      "text": "开启 Maglev 后，maglev_overwrite_budget 将 TurboFan 阈值由 3000 抬至 16000，显著降低后台编译能耗（Speedometer -10%）。",
+      "tone": "blue"
+    },
+    {
+      "title": "源码核验基线",
+      "text": "Node.js v26.15.1 / V8 14.6.202.34：sparkplug 与 maglev 默认开启，turbolev 默认关闭（flag-definitions.h L1739）。",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：v8.dev/blog/sparkplug (2021)、v8.dev/blog/maglev (2023)、Node.js v26.15.1 deps/v8/src/flags/flag-definitions.h"
+}
