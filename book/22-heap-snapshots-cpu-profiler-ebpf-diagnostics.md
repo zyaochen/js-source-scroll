@@ -55,7 +55,7 @@
 ![Heap Snapshot「三快照法（Three-Snapshot）」定位真实内存泄漏流程](assets/22-heap-snapshots-cpu-profiler-ebpf-diagnostics/fig-03.svg)
 *图 22-03：通过预热拍 S1、施压拍 S2、二次施压拍 S3 并筛选「在 S1–S2 之间分配且到 S3 仍存活」的对象集直指 GC Root。*
 
-在 Chrome DevTools 打开 S3 并选择 `Objects allocated between Snapshot 1 and Snapshot 2`，重点只盯两个指标：`Retained Size`（释放该对象后能连带腾出的总堆字节，而非仅自身头部的 `Shallow Size`）和 `Retainers` 面板里 `Distance` 最短的强引用链（往往就是某个全局 `Map`、`EventEmitter` 监听器数组或共享 `Context` 闭包，呼应 [JS-05](05-closures-contexts-scopes-memory-leaks.md) 与 [JS-14](14-oilpan-cppheap-external-memory-leaks.md)）。
+在 Chrome DevTools 打开 S3 并选择 `Objects allocated between Snapshot 1 and Snapshot 2`，重点只盯两个指标：`Retained Size`（释放该对象后能连带腾出的总堆字节，而非仅自身头部的 `Shallow Size`）和 `Retainers` 面板里 `Distance` 最短的强引用链（往往就是某个全局 `Map`、`EventEmitter` 监听器数组或共享 `Context` 闭包，呼应 [JS-05](05-scanner-parser-preparser-scopes-closures.md) 与 [JS-14](14-oilpan-cppheap-external-memory-leaks.md)）。
 
 ---
 
@@ -65,7 +65,7 @@
 
 Node.js 内置的 V8 采样 CPU 剖析器（`deps/v8/src/profiler/cpu-profiler.cc`，可通过 `--cpu-prof` 启动或经 `node:inspector` 动态启停）默认每 `1000 us`（1 kHz，30 秒采集 30,000 个调用栈样本，见 `calc/22.py`）挂起采样一次主线程栈帧，输出标准 `.cpuprofile` 文件 [[3]](https://github.com/nodejs/node/blob/v26.15.1/deps/v8/src/profiler/cpu-profiler.cc)[[18]](https://nodejs.org/api/cli.html)[[21]](https://nodejs.org/en/learn/diagnostics/flame-graphs)。
 
-它最适合诊断「ELD P99 高、主线程繁忙」的纯 JS 问题（如大 JSON 解析、ReDoS、IC 超态退化或 Maglev 去优化死循环，见 [JS-07](07-inline-caches-polymorphism-megamorphic.md) 与 [JS-10](10-deoptimization-osr-bailouts-speculation.md)）。但它有两个天然盲区：第一，所有 C++ 原生扩展内部、V8 后台线程与 Linux 内核系统调用在 `.cpuprofile` 里全部折叠成模糊的 `(program)`、`(garbage collector)` 或 `(idle)`；第二，无法追踪主线程休眠期间的 off-CPU 阻塞时长。
+它最适合诊断「ELD P99 高、主线程繁忙」的纯 JS 问题（如大 JSON 解析、ReDoS、IC 超态退化或 Maglev 去优化死循环，见 [JS-07](07-inline-caches-ic-polymorphic-megamorphic.md) 与 [JS-10](10-deoptimization-osr-bailouts-speculation.md)）。但它有两个天然盲区：第一，所有 C++ 原生扩展内部、V8 后台线程与 Linux 内核系统调用在 `.cpuprofile` 里全部折叠成模糊的 `(program)`、`(garbage collector)` 或 `(idle)`；第二，无法追踪主线程休眠期间的 off-CPU 阻塞时长。
 
 ### 3.2 Linux `perf` + `--perf-prof`（`jitdump`）全栈火焰图与【公开教训】Netflix `/tmp/perf-*.map` 日写超 1 GB
 
@@ -83,6 +83,44 @@ Node.js 内置的 V8 采样 CPU 剖析器（`deps/v8/src/profiler/cpu-profiler.c
 
 ---
 
+
+### 3.3 线上零重启动态采样：`node:inspector/promises` 与 `perf_hooks` 闭环
+
+传统做法往往要求先改启动参数加上 `--cpu-prof` 或 `--heap-prof` 再重启进程，但重启本身就把线上长达数小时才累积出来的泄漏现场冲刷得一干二净。在 Node.js `v26.15.1` 中，可以结合 `lib/inspector.js` 与 `lib/internal/perf/performance.js` [[8]](https://github.com/nodejs/node/blob/v26.15.1/lib/inspector.js)[[10]](https://github.com/nodejs/node/blob/v26.15.1/lib/internal/perf/performance.js)，在进程内部挂一条受鉴权的内部控制信号（如 `SIGUSR2` 或受私有网络隔离的管理端点），在不重启、不暴露公网 9229 端口的前提下按需采集 30 秒 CPU Profile 或 5 分钟泊松堆采样：
+
+```js
+import { Session } from 'node:inspector/promises';
+import { PerformanceObserver, monitorEventLoopDelay, performance } from 'node:perf_hooks';
+import { writeFile } from 'node:fs/promises';
+
+// 1. 常驻轻量 GC 与 ELD 观察器（lib/internal/perf/performance.js）
+const eld = monitorEventLoopDelay({ resolution: 20 });
+eld.enable();
+const gcObs = new PerformanceObserver((list) => {
+  for (const entry of list.getEntries()) {
+    if (entry.duration > 50) {
+      console.warn({ gcKind: entry.detail?.kind, durationMs: entry.duration.toFixed(1) });
+    }
+  }
+});
+gcObs.observe({ entryTypes: ['gc'] });
+
+// 2. 收到内部采样指令时动态开启 30s CPU Profile，绝不对外开放 9229 端口
+export async function captureCpuProfile(seconds = 30, out = '/tmp/node.cpuprofile') {
+  const session = new Session();
+  session.connect();
+  await session.post('Profiler.enable');
+  await session.post('Profiler.setSamplingInterval', { interval: 1000 });
+  await session.post('Profiler.start');
+  await new Promise((r) => setTimeout(r, seconds * 1000));
+  const { profile } = await session.post('Profiler.stop');
+  session.disconnect();
+  await writeFile(out, JSON.stringify(profile));
+}
+```
+
+这套动态闭环有两个关键安全边界：第一，`session.connect()` 走进程内内存通道，绝不在生产容器开启 `--inspect=0.0.0.0:9229`（公网或同集群任意可访问 Inspector WebSocket 的进程都可以直接注入任意 JS 实现 RCE）；第二，开启 `PerformanceObserver({ entryTypes: ['gc'] })` 与 `performance.eventLoopUtilization()` 的常驻 CPU 损耗远低于 0.5%，却能把「Minor GC 频繁抖动」「Major GC 长 STW」「主线程饱和」三类信号实时送上 Prometheus，与下游的 `--heap-prof` / `perf + jitdump` 形成严密证据链 [[10]](https://github.com/nodejs/node/blob/v26.15.1/lib/internal/perf/performance.js)[[17]](https://nodejs.org/api/inspector.html)。
+
 ## 4. `Diagnostics Channel` 与零侵入生产观测的真实开销
 
 早期 Node.js APM 探针（追踪 HTTP、MySQL、Redis、Undici 分段耗时）普遍依赖 `require-in-the-middle` 篡改模块导出的 monkey-patching 手段，到了 ESM 静态只读活绑定时代（见 [JS-18](18-modules-cjs-esm-require-esm-snapshots.md)）这套做法彻底难以为继。Node.js 于是提供了官方原生发布/订阅总线 `node:diagnostics_channel`（`lib/diagnostics_channel.js`）以及面向全周期包裹的 `TracingChannel` [[5]](https://github.com/nodejs/node/blob/v26.15.1/lib/diagnostics_channel.js)[[15]](https://nodejs.org/api/diagnostics_channel.html)。
@@ -99,7 +137,7 @@ Node.js 内置的 V8 采样 CPU 剖析器（`deps/v8/src/profiler/cpu-profiler.c
 
 ## 5. 全卷总收口：四大故障画像速查矩阵与 5 分钟排障总决策树
 
-至此，我们从 [JS-01](01-v8-architecture-memory-model-pointer-compression.md) 的 4 GiB 指针压缩笼一路走过隐藏类与 IC、Ignition/Sparkplug/Maglev/Turboshaft 四级 JIT、去优化、1 TiB V8 Sandbox、Orinoco 分代并发 GC、Oilpan `CppHeap`、Promise 微任务、libuv `epoll`/`io_uring` 与线程池、Buffer 64 KiB 池与 Undici、CJS/ESM 与快照、Worker Threads/SAB、Node-API/Fast API 与 WebAssembly。全部 22 篇的底层原理最终全部汇流到线上值班台上的四类核心故障画像：
+至此，我们从 [JS-01](01-tagged-pointers-smi-pointer-compression.md) 的 4 GiB 指针压缩笼一路走过隐藏类与 IC、Ignition/Sparkplug/Maglev/Turboshaft 四级 JIT、去优化、1 TiB V8 Sandbox、Orinoco 分代并发 GC、Oilpan `CppHeap`、Promise 微任务、libuv `epoll`/`io_uring` 与线程池、Buffer 64 KiB 池与 Undici、CJS/ESM 与快照、Worker Threads/SAB、Node-API/Fast API 与 WebAssembly。全部 22 篇的底层原理最终全部汇流到线上值班台上的四类核心故障画像：
 
 ![线上四大疑难故障的「现象—盲区—必杀探针」速查矩阵](assets/22-heap-snapshots-cpu-profiler-ebpf-diagnostics/fig-07.svg)
 *图 22-07：全卷 JS-01 至 JS-22 知识收口——四大生产故障的误诊盲区、第一手指标与精准探针矩阵。*

@@ -48,7 +48,7 @@
 2. 拿到宿主 `Function` 后，一句 `HostFunction('return process')().mainModule.require('child_process').execSync(...)` 就能直接接管整台宿主机；
 3. Node.js 与 V8 持续演进的内部钩子（如 `util.inspect.custom`、`Error.prepareStackTrace`、`AsyncFunction`、`Proxy` 异常回调、SourceTextModule）是一个不断扩张的攻击面，靠黑名单/JS 膜防御永远是在打地鼠 [[11]](https://github.com/advisories/GHSA-g644-9gfx-q4q4)[[14]](https://nodejs.org/api/vm.html)。
 
-Node.js 官方文档在 `node:vm` 首页顶部写得再直白不过：`The node:vm module is not a security mechanism. Do not use it to run untrusted code.` [[14]](https://nodejs.org/api/vm.html)。面向真实多租户不可信代码时，业界仅有两条经受过实战检验的路线：要么采用如 Cloudflare Workers 那样深度改造 V8 + `IsolateGroup` + PKU 沙箱 + 极窄宿主白名单 ABI + 无文件系统/原生模块的专用运行时（见 [JS-01](01-v8-architecture-memory-model-pointer-compression.md) 与 [JS-11](11-v8-sandbox-pointer-tables-memory-safety.md)）[[21]](https://blog.cloudflare.com/cloud-computing-without-containers/)；要么直接把不可信执行迁出主进程，放入受 seccomp/cgroup 约束的独立 OS 进程、无特权容器或 Firecracker MicroVM。
+Node.js 官方文档在 `node:vm` 首页顶部写得再直白不过：`The node:vm module is not a security mechanism. Do not use it to run untrusted code.` [[14]](https://nodejs.org/api/vm.html)。面向真实多租户不可信代码时，业界仅有两条经受过实战检验的路线：要么采用如 Cloudflare Workers 那样深度改造 V8 + `IsolateGroup` + PKU 沙箱 + 极窄宿主白名单 ABI + 无文件系统/原生模块的专用运行时（见 [JS-01](01-tagged-pointers-smi-pointer-compression.md) 与 [JS-11](11-v8-sandbox-pointer-tables-memory-safety.md)）[[21]](https://blog.cloudflare.com/cloud-computing-without-containers/)；要么直接把不可信执行迁出主进程，放入受 seccomp/cgroup 约束的独立 OS 进程、无特权容器或 Firecracker MicroVM。
 
 ---
 

@@ -18,7 +18,7 @@
 
 ## 1. 两级动态分层：Liftoff 流式基线与 Turboshaft 后台优化
 
-在 [JS-08](08-sparkplug-maglev-tiered-compilation.md) 与 [JS-09](09-turbofan-turboshaft-sea-of-nodes-cfg.md) 中我们看到，为了驯服 JavaScript 的动态类型，V8 不得不养出 Ignition、Sparkplug、Maglev 与 Turboshaft 四级编译管线，还要时刻提防类型漂移触发去优化。WebAssembly 从指令集设计第一天起就是静态强类型的栈式字节码（`i32`、`i64`、`f32`、`f64`、`v128` 与 WasmGC 引用类型），不需要收集隐藏类反馈，也不存在运行期去优化 [[17]](https://v8.dev/docs/wasm-compilation-pipeline)[[18]](https://webassembly.github.io/spec/core/)。
+在 [JS-08](08-sparkplug-baseline-maglev-midtier-jit.md) 与 [JS-09](09-turbofan-turboshaft-sea-of-nodes-cfg.md) 中我们看到，为了驯服 JavaScript 的动态类型，V8 不得不养出 Ignition、Sparkplug、Maglev 与 Turboshaft 四级编译管线，还要时刻提防类型漂移触发去优化。WebAssembly 从指令集设计第一天起就是静态强类型的栈式字节码（`i32`、`i64`、`f32`、`f64`、`v128` 与 WasmGC 引用类型），不需要收集隐藏类反馈，也不存在运行期去优化 [[17]](https://v8.dev/docs/wasm-compilation-pipeline)[[18]](https://webassembly.github.io/spec/core/)。
 
 但这并不意味着单靠一个重型优化编译器就够了。早期 V8 直接用 TurboFan 编译整份 Wasm 模块，一份 10 MiB 的音视频或 CAD 引擎光是启动编译就能卡住主线程 5 秒以上。于是 V8 演化出经典的两级流式分层架构 [[3]](https://github.com/nodejs/node/blob/v26.15.1/deps/v8/src/wasm/baseline/liftoff-compiler.cc)[[4]](https://github.com/nodejs/node/blob/v26.15.1/deps/v8/src/wasm/turboshaft-graph-interface.cc)[[15]](https://v8.dev/blog/liftoff)：
 
