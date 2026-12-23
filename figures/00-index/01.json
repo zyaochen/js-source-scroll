@@ -1,0 +1,47 @@
+{
+  "type": "evolution_chain",
+  "title": "JavaScript 运行时（V8 14.6 + Node.js v26.15.1）六代跃迁：从单级 JIT 走到四级管线、沙箱与云原生运行时",
+  "subtitle": "2008–2026：隐藏类与内联缓存奠基 → 四级编译管线 + Orinoco 并发 GC → 1 TiB V8 沙箱、require(esm) 与现代可观测",
+  "badge": "FIG 00-01",
+  "width": 1300,
+  "steps": [
+    {
+      "era": "V8 早期 (2008–2016)",
+      "title": "Hidden Class + IC + Crankshaft",
+      "problem": "传统解释器执行动态类型 JS 吞吐极低，难以承载大型 Web 应用",
+      "breakthrough": "以 Map 隐藏类、内联缓存与两级 JIT 将动态属性查找压成单条内存偏移",
+      "new_pain": "Full-codegen + Crankshaft 维护困难、大堆停顿长，ES6 新特性优化滞后",
+      "tone": "amber"
+    },
+    {
+      "era": "现代引擎奠基 (2017–2020)",
+      "title": "Ignition + TurboFan + Orinoco",
+      "problem": "多编译器架构内存占用大、老生代全量 STW GC 引发百毫秒毛刺",
+      "breakthrough": "寄存器字节码 Ignition 衔接 Sea-of-Nodes TurboFan；Orinoco 并发标记削减 65–70% 主线程停顿",
+      "new_pain": "TurboFan 编译慢导致冷启动悬崖；V8 漏洞成为浏览器与多租户沙箱头号攻击面",
+      "tone": "blue"
+    },
+    {
+      "era": "四级管线与沙箱 (2021–2024)",
+      "title": "Sparkplug + Maglev + V8 Sandbox",
+      "problem": "Ignition 到 TurboFan 之间延迟跨度过大；类型混淆可直接读写宿主任意内存",
+      "breakthrough": "补齐 Sparkplug 与中层 Maglev；1 TiB V8 沙箱 + 外部指针表 + TrustedSpace + WasmGC 落地",
+      "new_pain": "Sea-of-Nodes 编译期内存与遍历开销居高不下；Node.js 双模块与 8 KiB 缓冲池显露老态",
+      "tone": "blue"
+    },
+    {
+      "era": "V8 14.6 + Node v26 (2025–2026)",
+      "title": "Turboshaft + Node 26 现代化",
+      "problem": "需要更快优化编译、更强容器内存感知与平滑 ESM 生态统一",
+      "breakthrough": "Turboshaft CFG（24 B Operation）、Buffer/Stream 64 KiB 扩容、默认 require(esm)、编译缓存与 ALS 引擎化",
+      "new_pain": "高吞吐默认水位放大驻留风险；跨 C++/Wasm/容器边界需系统级源码治理",
+      "tone": "green"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "text": "全书锚定 Node.js v26.15.1 LTS（commit 941629326e）+ V8 14.6.202.34 + libuv 1.52.1 + Undici 8.14.1",
+      "tone": "green"
+    }
+  ]
+}
