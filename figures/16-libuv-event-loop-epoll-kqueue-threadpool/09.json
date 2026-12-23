@@ -1,0 +1,93 @@
+{
+  "type": "decision_tree",
+  "title": "线上接口 P99 飙升排障决策树：主线程阻塞 vs 线程池饥饿",
+  "subtitle": "第一步永远用 monitorEventLoopDelay 与 eventLoopUtilization 把主线程问题与线程池问题一刀切开",
+  "badge": "FIG 16-09",
+  "width": 1140,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "monitorEventLoopDelay P99 是否超过 50ms？",
+      "detail": "perf_hooks 采样 + ELU 占比"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "主线程 CPU Profile 热点在哪里？",
+      "detail": "--cpu-prof / Inspector 采 30s"
+    },
+    {
+      "id": "q3",
+      "kind": "question",
+      "label": "延迟集中在 dns.lookup / fs / crypto 哪一类？",
+      "detail": "比对 async_hooks / diagnostic_channel 耗时"
+    },
+    {
+      "id": "a1",
+      "kind": "answer",
+      "label": "同步计算 / 大 JSON / ReDoS",
+      "detail": "改流式解析、拆 setImmediate 切片或迁 Worker",
+      "tone": "red"
+    },
+    {
+      "id": "a2",
+      "kind": "answer",
+      "label": "同步 fs.*Sync / 递归 nextTick",
+      "detail": "替换异步 API，递归 nextTick 改 setImmediate",
+      "tone": "amber"
+    },
+    {
+      "id": "a3",
+      "kind": "answer",
+      "label": "DNS 占满 slow_io 半池",
+      "detail": "开 Keep-Alive + DNS 缓存，必要时用 c-ares",
+      "tone": "blue"
+    },
+    {
+      "id": "a4",
+      "kind": "answer",
+      "label": "FS / Crypto / Zlib 抢占 4 线程",
+      "detail": "启动前调 UV_THREADPOOL_SIZE=16~64 并监控栈 VAS",
+      "tone": "green"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "是（主线程被卡住）",
+      "tone": "red"
+    },
+    {
+      "from": "q1",
+      "to": "q3",
+      "label": "否（主线程很闲，后台排队）",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "a1",
+      "label": "JS 帧 / 正则 / GC 占比高",
+      "tone": "red"
+    },
+    {
+      "from": "q2",
+      "to": "a2",
+      "label": "Sync syscall / nextTick 排空",
+      "tone": "amber"
+    },
+    {
+      "from": "q3",
+      "to": "a3",
+      "label": "getaddrinfo / EAI_AGAIN",
+      "tone": "blue"
+    },
+    {
+      "from": "q3",
+      "to": "a4",
+      "label": "fs / pbkdf2 / scrypt / gzip",
+      "tone": "green"
+    }
+  ]
+}

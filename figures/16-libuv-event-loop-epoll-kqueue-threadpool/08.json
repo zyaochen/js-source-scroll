@@ -1,0 +1,92 @@
+{
+  "type": "spacetime",
+  "title": "慢 DNS 触发线程池饥饿的「低 CPU + 低 ELD + 高超时」隐形事故链",
+  "subtitle": "主线程仍在 poll 中安静休眠，因此 CPU 与 Event Loop Delay 均正常，但外呼全线 EAI_AGAIN",
+  "badge": "FIG 16-08",
+  "width": 1120,
+  "nodes": [
+    {
+      "id": "app",
+      "label": "业务代码",
+      "role": "http/fetch",
+      "tone": "blue"
+    },
+    {
+      "id": "loop",
+      "label": "主线程 poll",
+      "role": "ELD < 5ms",
+      "tone": "green"
+    },
+    {
+      "id": "pool",
+      "label": "libuv 线程池",
+      "role": "slow_cap=2",
+      "tone": "red"
+    },
+    {
+      "id": "dns",
+      "label": "上游 DNS",
+      "role": "丢包 5s 超时",
+      "tone": "amber"
+    }
+  ],
+  "events": [
+    {
+      "node": "loop",
+      "t": 2,
+      "kind": "start",
+      "label": "主线程空闲，CPU < 10%",
+      "tone": "green"
+    },
+    {
+      "node": "pool",
+      "t": 4,
+      "kind": "fault",
+      "label": "slow_io_pending_wq 积压百余请求",
+      "tone": "red"
+    }
+  ],
+  "messages": [
+    {
+      "from": "app",
+      "to": "pool",
+      "t1": 1,
+      "t2": 1,
+      "label": "短连接外呼隐式调 dns.lookup",
+      "tone": "blue"
+    },
+    {
+      "from": "pool",
+      "to": "dns",
+      "t1": 2,
+      "t2": 5,
+      "label": "2 线程同步阻塞 getaddrinfo(3)",
+      "tone": "red"
+    },
+    {
+      "from": "dns",
+      "to": "pool",
+      "t1": 5,
+      "t2": 6,
+      "label": "超时返回 EAI_AGAIN",
+      "tone": "amber"
+    },
+    {
+      "from": "pool",
+      "to": "app",
+      "t1": 6,
+      "t2": 6,
+      "label": "百请求排空耗时 250s",
+      "tone": "red"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "pool",
+      "t": 3,
+      "text": "根治：启用 HTTP Keep-Alive + DNS 缓存或改用 c-ares（dns.resolve4）绕过线程池",
+      "side": "right",
+      "tone": "green"
+    }
+  ]
+}

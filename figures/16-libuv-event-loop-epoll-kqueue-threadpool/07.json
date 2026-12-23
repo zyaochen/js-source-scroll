@@ -1,0 +1,47 @@
+{
+  "type": "evolution_chain",
+  "title": "libuv Linux io_uring 支持的安全与稳定性演进（2023–2025）",
+  "subtitle": "从一刀切默认开启到 CVE-2024-22017 回退，最终演化为 epoll 批处理与 SQPOLL 双轨解耦",
+  "badge": "FIG 16-07",
+  "width": 1140,
+  "steps": [
+    {
+      "era": "2023-04 · libuv 1.45",
+      "title": "引入 io_uring（#3952）",
+      "problem": "频繁文件与 epoll_ctl 系统调用开销大",
+      "breakthrough": "合入 io_uring 批处理与异步文件 SQPOLL",
+      "new_pain": "部分旧内核 SQPOLL 线程飙 100% CPU",
+      "tone": "blue"
+    },
+    {
+      "era": "2024-02 · 安全公告",
+      "title": "CVE-2024-22017 提权",
+      "problem": "setuid() 降权后 io_uring 沿用初始凭据",
+      "breakthrough": "Node.js 紧急默认禁用 io_uring 文件路径",
+      "new_pain": "容器与多租户开启门槛大幅提高",
+      "tone": "red"
+    },
+    {
+      "era": "2024-09 · Node #55113",
+      "title": "写流偏移量未更新",
+      "problem": "UV_USE_IO_URING=1 漏更文件位置指针",
+      "breakthrough": "证实 SQPOLL 文件路径语义尚未完全成熟",
+      "new_pain": "社区明确拒绝 #52156 默认开启提案",
+      "tone": "amber"
+    },
+    {
+      "era": "2024-12 · libuv #4638",
+      "title": "双轨分流定型（1.52.1）",
+      "problem": "禁用 SQPOLL 连带失去 epoll 批处理收益",
+      "breakthrough": "epoll 批处理默认启用；SQPOLL 需>=5.10.186+env",
+      "new_pain": "需按平台（Android/ARM32/ppc64）排除",
+      "tone": "green"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "text": "linux.c:478 原话注释：SQPOLL is all kinds of buggy but epoll batching should work fine.",
+      "tone": "amber"
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "type": "matrix_diff",
+  "title": "UV_THREADPOOL_SIZE 扩容收益、慢 I/O 上限与 8 MiB 栈代价定量对照",
+  "subtitle": "来源：calc/16.py 与 deps/uv/src/threadpool.c:30,45-47,242",
+  "badge": "FIG 16-05",
+  "width": 1140,
+  "name_col_width": 190,
+  "name_col_title": "线程池配置",
+  "columns": [
+    "slow_io 上限",
+    "快速保留槽",
+    "线程栈 VAS（8 MiB/线程）",
+    "5s 慢 DNS 吞吐 / 百请求清空"
+  ],
+  "rows": [
+    {
+      "name": "4 线程（默认）",
+      "subtitle": "default_threads[4]",
+      "badge": "极易饥饿",
+      "tone": "red",
+      "cells": [
+        "2 槽",
+        "2 槽",
+        "32 MiB (0.03 GiB)",
+        "0.4 req/s / 250.0 s"
+      ]
+    },
+    {
+      "name": "16 线程",
+      "subtitle": "中并发常用值",
+      "badge": "推荐起点",
+      "tone": "green",
+      "cells": [
+        "8 槽",
+        "8 槽",
+        "128 MiB (0.12 GiB)",
+        "1.6 req/s / 62.5 s"
+      ]
+    },
+    {
+      "name": "64 线程",
+      "subtitle": "高并发网关/外呼",
+      "badge": "按核评估",
+      "tone": "blue",
+      "cells": [
+        "32 槽",
+        "32 槽",
+        "512 MiB (0.50 GiB)",
+        "6.4 req/s / 15.6 s"
+      ]
+    },
+    {
+      "name": "128 线程",
+      "subtitle": "旧版 libuv 上限",
+      "badge": "锁竞争抬头",
+      "tone": "amber",
+      "cells": [
+        "64 槽",
+        "64 槽",
+        "1,024 MiB (1.00 GiB)",
+        "12.8 req/s / 7.8 s"
+      ]
+    },
+    {
+      "name": "1024 线程（硬上限）",
+      "subtitle": "MAX_THREADPOOL_SIZE",
+      "badge": "严禁盲开",
+      "tone": "red",
+      "cells": [
+        "512 槽",
+        "512 槽",
+        "8,192 MiB (8.00 GiB)",
+        "全局单 mutex 惊群与栈膨胀"
+      ]
+    }
+  ],
+  "note": "单靠拉大线程池无法根治慢 DNS：必须同时配合 HTTP Keep-Alive、DNS 缓存或 c-ares（dns.resolve*）"
+}

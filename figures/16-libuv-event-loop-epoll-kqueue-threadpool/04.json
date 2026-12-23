@@ -1,0 +1,78 @@
+{
+  "type": "log_tape",
+  "title": "libuv 全局线程池双队列与 slow_io 半池门控（threadpool.c）",
+  "subtitle": "UV__WORK_SLOW_IO（getaddrinfo）最多占 (nthreads+1)/2 槽位，保护快速 FS/Crypto 不被彻底饿死",
+  "badge": "FIG 16-04",
+  "width": 1120,
+  "panels": [
+    {
+      "label": "默认 UV_THREADPOOL_SIZE=4 时的并发配额与队列调度（threadpool.c:45-115）",
+      "replicas": [
+        {
+          "label": "1. uv_once 懒初始化",
+          "role": "首次提交才创建",
+          "tone": "slate",
+          "entries": [
+            {
+              "idx": "env",
+              "term": "1..1024",
+              "cmd": "读池大小 env",
+              "state": "committed"
+            },
+            {
+              "idx": "栈",
+              "term": "8 MiB",
+              "cmd": "每线程 8 MiB 栈",
+              "state": "committed"
+            }
+          ]
+        },
+        {
+          "label": "2. 普通队列 wq",
+          "role": "FAST_IO + CPU",
+          "tone": "green",
+          "entries": [
+            {
+              "idx": "W1",
+              "term": "fs.read",
+              "cmd": "UV__WORK_FAST_IO",
+              "state": "committed"
+            },
+            {
+              "idx": "W2",
+              "term": "scrypt",
+              "cmd": "UV__WORK_CPU",
+              "state": "committed"
+            }
+          ]
+        },
+        {
+          "label": "3. 慢队列 slow_io",
+          "role": "上限=(4+1)/2=2",
+          "tone": "red",
+          "entries": [
+            {
+              "idx": "S1",
+              "term": "DNS#1",
+              "cmd": "getaddrinfo 阻塞 5s",
+              "state": "leader"
+            },
+            {
+              "idx": "S2",
+              "term": "DNS#2",
+              "cmd": "getaddrinfo 阻塞 5s",
+              "state": "leader"
+            },
+            {
+              "idx": "S3+",
+              "term": "排队",
+              "cmd": "超阈重插队尾等待",
+              "state": "uncommitted"
+            }
+          ]
+        }
+      ],
+      "callout": "反直觉后果：半池保护保住了 2 个快速槽位，但也让默认池的并发 DNS 解析硬上限只有 2 个"
+    }
+  ]
+}

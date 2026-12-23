@@ -1,0 +1,99 @@
+{
+  "type": "spacetime",
+  "title": "setTimeout(fn, 0) 与 setImmediate(fn) 在 I/O 回调内的确定性时序",
+  "subtitle": "poll 阶段完成后必先经过 check 阶段，再回环至末尾 update_time + timers 最小堆",
+  "badge": "FIG 16-06",
+  "width": 1120,
+  "nodes": [
+    {
+      "id": "io",
+      "label": "I/O 回调",
+      "role": "poll 阶段内",
+      "tone": "blue"
+    },
+    {
+      "id": "tm",
+      "label": "timer_heap",
+      "role": "uv_timer_t 堆",
+      "tone": "amber"
+    },
+    {
+      "id": "ck",
+      "label": "check 队列",
+      "role": "setImmediate",
+      "tone": "green"
+    },
+    {
+      "id": "lp",
+      "label": "uv_run 主循环",
+      "role": "阶段切换",
+      "tone": "slate"
+    }
+  ],
+  "events": [
+    {
+      "node": "io",
+      "t": 1,
+      "kind": "start",
+      "label": "进入 fs.readFile 回调",
+      "tone": "blue"
+    },
+    {
+      "node": "lp",
+      "t": 3,
+      "kind": "commit",
+      "label": "poll 结束 -> 进入 check",
+      "tone": "green"
+    },
+    {
+      "node": "lp",
+      "t": 5,
+      "kind": "commit",
+      "label": "close -> update_time -> timers",
+      "tone": "amber"
+    }
+  ],
+  "messages": [
+    {
+      "from": "io",
+      "to": "tm",
+      "t1": 1,
+      "t2": 2,
+      "label": "setTimeout(fn, 0) 夹紧 1ms",
+      "tone": "amber"
+    },
+    {
+      "from": "io",
+      "to": "ck",
+      "t1": 2,
+      "t2": 2,
+      "label": "setImmediate(fn)",
+      "tone": "green"
+    },
+    {
+      "from": "ck",
+      "to": "lp",
+      "t1": 3,
+      "t2": 4,
+      "label": "1. 先执行 setImmediate",
+      "tone": "green"
+    },
+    {
+      "from": "tm",
+      "to": "lp",
+      "t1": 5,
+      "t2": 6,
+      "label": "2. 后执行 setTimeout",
+      "tone": "amber"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "tm",
+      "t": 2,
+      "text": "主模块顶层无 I/O 上下文时，谁先跑取决于进程启动耗时是否超过 1ms",
+      "side": "right",
+      "tone": "amber"
+    }
+  ]
+}

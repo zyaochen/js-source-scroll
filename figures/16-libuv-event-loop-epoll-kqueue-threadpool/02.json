@@ -1,0 +1,84 @@
+{
+  "type": "log_tape",
+  "title": "libuv 统一抽象下的四条操作系统执行通路",
+  "subtitle": "网络套接字走非阻塞多路复用；POSIX 文件与 getaddrinfo 落入全局 worker 线程池",
+  "badge": "FIG 16-02",
+  "width": 1120,
+  "panels": [
+    {
+      "label": "Node.js 异步 API -> libuv 1.52.1 -> OS 内核后端映射",
+      "replicas": [
+        {
+          "label": "网络 I/O（主循环）",
+          "role": "纯非阻塞 Reactor",
+          "tone": "blue",
+          "entries": [
+            {
+              "idx": "Linux",
+              "term": "epoll",
+              "cmd": "epoll + io_uring 批改",
+              "state": "leader"
+            },
+            {
+              "idx": "macOS",
+              "term": "kqueue",
+              "cmd": "kevent 多路复用",
+              "state": "committed"
+            },
+            {
+              "idx": "Win",
+              "term": "IOCP",
+              "cmd": "IOCP 完成端口",
+              "state": "committed"
+            }
+          ]
+        },
+        {
+          "label": "定时器（最小堆）",
+          "role": "timer.c 二叉堆",
+          "tone": "green",
+          "entries": [
+            {
+              "idx": "键序",
+              "term": "timeout",
+              "cmd": "a.timeout < b.timeout",
+              "state": "committed"
+            },
+            {
+              "idx": "同毫秒",
+              "term": "start_id",
+              "cmd": "timer_counter 决胜",
+              "state": "committed"
+            }
+          ]
+        },
+        {
+          "label": "线程池（慢/快/CPU）",
+          "role": "默认 4 线程共享",
+          "tone": "amber",
+          "entries": [
+            {
+              "idx": "FAST",
+              "term": "fs.*",
+              "cmd": "UV__WORK_FAST_IO",
+              "state": "committed"
+            },
+            {
+              "idx": "SLOW",
+              "term": "DNS",
+              "cmd": "getaddrinfo 半池上限",
+              "state": "leader"
+            },
+            {
+              "idx": "CPU",
+              "term": "crypto",
+              "cmd": "pbkdf2/scrypt/zlib",
+              "state": "committed"
+            }
+          ]
+        }
+      ],
+      "callout": "核心误区：Node.js 不是单线程，只是 JS 主循环单线程；fs/dns.lookup/crypto 共享全局 libuv worker 池"
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "type": "matrix_diff",
+  "title": "Linux epoll、io_uring（双路径）、kqueue 与 IOCP 机制对比",
+  "subtitle": "libuv 1.52.1（linux.c:455-496）把 io_uring 拆为 epoll 批处理与 SQPOLL 文件路径两套独立开关",
+  "badge": "FIG 16-03",
+  "width": 1140,
+  "name_col_width": 200,
+  "name_col_title": "I/O 后端机制",
+  "columns": [
+    "触发模型",
+    "常规文件 I/O",
+    "libuv 1.52.1 默认策略",
+    "工程坑点"
+  ],
+  "rows": [
+    {
+      "name": "epoll_pwait",
+      "subtitle": "Linux 主力后端",
+      "badge": "默认开启",
+      "tone": "blue",
+      "cells": [
+        "Reactor 就绪通知",
+        "不支持（恒就绪）",
+        "64/32 位 Linux 均启用",
+        "逐个 epoll_ctl 系统调用开销大"
+      ]
+    },
+    {
+      "name": "io_uring（批处理）",
+      "subtitle": "无 SQPOLL 标志",
+      "badge": "默认开启",
+      "tone": "green",
+      "cells": [
+        "环形提交队列",
+        "仅批改 epoll_ctl",
+        "64 位 Linux 默认返回 1",
+        "Android/ARM32/ppc64 显式禁用"
+      ]
+    },
+    {
+      "name": "io_uring（SQPOLL）",
+      "subtitle": "文件异步完成",
+      "badge": "默认关闭",
+      "tone": "red",
+      "cells": [
+        "Proactor 完成队列",
+        "支持异步文件读写",
+        "需内核>=5.10.186 且设 env=1",
+        "CVE-2024-22017 与 #55113 偏移漏更"
+      ]
+    },
+    {
+      "name": "kqueue（kevent）",
+      "subtitle": "macOS / BSD",
+      "badge": "默认开启",
+      "tone": "slate",
+      "cells": [
+        "Reactor 就绪通知",
+        "仅 vnode 变更",
+        "macOS / BSD 唯一后端",
+        "fork 后不可继承，需重建"
+      ]
+    },
+    {
+      "name": "IOCP",
+      "subtitle": "Windows 内核",
+      "badge": "默认开启",
+      "tone": "amber",
+      "cells": [
+        "Proactor 完成端口",
+        "原生支持异步文件",
+        "Windows 默认后端",
+        "需桥接 libuv 统一回调语义"
+      ]
+    }
+  ],
+  "note": "源码定位：deps/uv/src/unix/linux.c:455-496、unix/kqueue.c；不要误以为 libuv 1.52.1 已全局禁用 io_uring"
+}
