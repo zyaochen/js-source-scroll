@@ -1,0 +1,47 @@
+{
+  "type": "evolution_chain",
+  "title": "Node.js Buffer/Stream 扩容与 Undici 连接治理演进（2024–2026）",
+  "subtitle": "大吞吐默认水位上调与 HTTP/2 默认开启，同时放大了背压失守与连接池失活的爆炸半径",
+  "badge": "FIG 17-08",
+  "width": 1140,
+  "steps": [
+    {
+      "era": "2024-02 · CVE-2024-24750",
+      "title": "Undici 背压失守",
+      "problem": "ReadableStream start 急切拉取数据",
+      "breakthrough": "Undici 6.6.1 按需 pull 修复背压",
+      "new_pain": "未消费 body 依然占用连接与内存",
+      "tone": "red"
+    },
+    {
+      "era": "2024-03 · Node #52037",
+      "title": "Stream HWM 扩至 64 KiB",
+      "problem": "16 KiB 默认水位限制大流吞吐",
+      "breakthrough": "Linux/macOS 默认 HWM 提至 64 KiB",
+      "new_pain": "万级双工连接内存上限升至 4 倍",
+      "tone": "amber"
+    },
+    {
+      "era": "2024-08 · Undici #3433",
+      "title": "HTTP/2 复用会话挂死",
+      "problem": "静默失活的 H2 会话未从 Pool 剔除",
+      "breakthrough": "推动 #4088 剔除不可恢复 Client",
+      "new_pain": "Undici 8 默认 allowH2 需配健康检查",
+      "tone": "blue"
+    },
+    {
+      "era": "2026-06 · Node #63597",
+      "title": "Buffer 池扩至 64 KiB",
+      "problem": "8 KiB 池在现代高频编码下换池过频",
+      "breakthrough": "v26.3.0 上调至 64 KiB + 64 B 对齐",
+      "new_pain": "16 B 长命切片钉池放大至 4,096x",
+      "tone": "green"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "text": "升级 Node 26 必查三件事：Buffer 切片解绑、高连接 Stream HWM、Undici allowH2 与超时收紧",
+      "tone": "amber"
+    }
+  ]
+}

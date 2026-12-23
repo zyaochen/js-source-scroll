@@ -1,0 +1,72 @@
+{
+  "type": "log_tape",
+  "title": "Node.js Buffer Slab 分配池演变与 64 B 缓存行对齐布局（buffer.js:188-203）",
+  "subtitle": "v26.3.0（#63597）将默认池由 8 KiB 扩至 64 KiB，半池门槛由 4 KiB 扩至 32 KiB，切片 8 B 对齐",
+  "badge": "FIG 17-01",
+  "width": 1120,
+  "panels": [
+    {
+      "label": "createPool() 64 KiB 对齐大块（allocPool，markAsUntransferable）",
+      "replicas": [
+        {
+          "label": "对齐前导 + 切片 #1",
+          "role": "64 B 缓存行起始",
+          "tone": "blue",
+          "entries": [
+            {
+              "idx": "0..base",
+              "term": "pad",
+              "cmd": "对齐至 64 B 边界",
+              "state": "committed"
+            },
+            {
+              "idx": "+0..15",
+              "term": "16 B",
+              "cmd": "长命切片驻留整块",
+              "state": "leader"
+            }
+          ]
+        },
+        {
+          "label": "后续短命切片 #2..N",
+          "role": "poolOffset 步进 8 B",
+          "tone": "slate",
+          "entries": [
+            {
+              "idx": "+16..4K",
+              "term": "已释放",
+              "cmd": "无法局部归还 OS",
+              "state": "uncommitted"
+            },
+            {
+              "idx": "+4K..64K",
+              "term": "剩余",
+              "cmd": "不足时 createPool 换新",
+              "state": "uncommitted"
+            }
+          ]
+        },
+        {
+          "label": "绕过池直分路径",
+          "role": "独立 ArrayBuffer",
+          "tone": "green",
+          "entries": [
+            {
+              "idx": "alloc",
+              "term": "清零",
+              "cmd": "Buffer.alloc 不走池",
+              "state": "committed"
+            },
+            {
+              "idx": "slow",
+              "term": "独立",
+              "cmd": "allocUnsafeSlow >=32K",
+              "state": "committed"
+            }
+          ]
+        }
+      ],
+      "callout": "反直觉放大：16 B 切片若被全局 Map 持有，8 KiB 池钉死 512x，64 KiB 池钉死 4,096x"
+    }
+  ]
+}

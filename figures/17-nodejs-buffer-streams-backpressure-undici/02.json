@@ -1,0 +1,66 @@
+{
+  "type": "matrix_diff",
+  "title": "Buffer 四种分配原语的池化策略、清零安全与内存驻留对比",
+  "subtitle": "来源：Node.js v26.15.1 lib/buffer.js:455-584（Buffer.poolSize = 64 KiB）",
+  "badge": "FIG 17-02",
+  "width": 1140,
+  "name_col_width": 240,
+  "name_col_title": "分配原语",
+  "columns": [
+    "是否走 64 KiB 池",
+    "是否清零旧内存",
+    "适用场景",
+    "典型生产风险"
+  ],
+  "rows": [
+    {
+      "name": "Buffer.alloc(n)",
+      "subtitle": "new FastBuffer(n)",
+      "badge": "安全默认",
+      "tone": "green",
+      "cells": [
+        "否（独立 BackingStore）",
+        "是（全零填充）",
+        "含敏感数据或长命对象",
+        "高频小块分配略慢于池化"
+      ]
+    },
+    {
+      "name": "Buffer.allocUnsafe(n)",
+      "subtitle": "n < 32 KiB 进池",
+      "badge": "高频热路径",
+      "tone": "amber",
+      "cells": [
+        "n < 32 KiB 是",
+        "否（含旧内存残片）",
+        "立刻全量覆写的短命帧",
+        "未覆写即外发会泄密 + 钉池"
+      ]
+    },
+    {
+      "name": "Buffer.from(str)",
+      "subtitle": "fromStringFast",
+      "badge": "隐蔽走池",
+      "tone": "red",
+      "cells": [
+        "估算 < 32 KiB 是",
+        "覆盖写入字符串",
+        "临时协议编解码",
+        "缓存小键名悄悄钉死 64 KiB"
+      ]
+    },
+    {
+      "name": "allocUnsafeSlow(n)",
+      "subtitle": "支持 O_DIRECT 对齐",
+      "badge": "解绑专用",
+      "tone": "blue",
+      "cells": [
+        "否（始终独立块）",
+        "否（需手动覆写）",
+        "提取长命小切片 / 对齐 I/O",
+        "高并发小块触发频繁 malloc"
+      ]
+    }
+  ],
+  "note": "长命缓存只保留小段字节时，务必 Buffer.from(Uint8Array.prototype.slice) 或 allocUnsafeSlow 拷贝解绑"
+}

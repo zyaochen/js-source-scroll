@@ -1,0 +1,54 @@
+{
+  "type": "matrix_diff",
+  "title": "64 KiB Buffer 池驻留与 64 KiB Stream HWM 并发内存定量测算",
+  "subtitle": "来源：calc/17.py（Node.js v26.15.1 默认参数）",
+  "badge": "FIG 17-05",
+  "width": 1140,
+  "name_col_width": 205,
+  "name_col_title": "测算场景",
+  "columns": [
+    "有效载荷 / 基线",
+    "旧版默认（8K 池 / 16K HWM）",
+    "Node v26 默认（64K 池 / 64K HWM）",
+    "治理后预期"
+  ],
+  "rows": [
+    {
+      "name": "10,000 条 16 B 池化切片",
+      "subtitle": "跨不同 slab 驻留",
+      "badge": "放大 8 倍",
+      "tone": "red",
+      "cells": [
+        "156.2 KiB 实际数据",
+        "78.1 MiB（512x 放大）",
+        "625.0 MiB（4,096x 放大）",
+        "0.15 MiB（拷贝解绑）"
+      ]
+    },
+    {
+      "name": "10,000 条双工流满水位",
+      "subtitle": "读+写双缓冲区",
+      "badge": "扩至 4 倍",
+      "tone": "amber",
+      "cells": [
+        "每连接 2 个缓冲区",
+        "312.5 MiB（0.31 GiB）",
+        "1,250.0 MiB（1.22 GiB）",
+        "按连接上限调 HWM=16K"
+      ]
+    },
+    {
+      "name": "无视 write()===false",
+      "subtitle": "100 vs 10 MB/s 持续 30s",
+      "badge": "瞬间 OOM",
+      "tone": "red",
+      "cells": [
+        "90 MB/s 净积压",
+        "2,700 MiB 堆外暴涨",
+        "2,700 MiB 堆外暴涨",
+        "<= 128 KiB（pipeline）"
+      ]
+    }
+  ],
+  "note": "升级 Node 22/26 后发现空载或高连接 RSS 上浮，先核查 64 KiB HWM 与 64 KiB Buffer 池驻留"
+}

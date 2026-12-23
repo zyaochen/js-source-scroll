@@ -1,0 +1,103 @@
+{
+  "type": "state_machine",
+  "title": "Node.js Writable/Readable 背压状态机与 drain 闭环",
+  "subtitle": "write() 超过 highWaterMark（Linux/macOS 64 KiB）返回 false，调用方暂停上游直至 drain",
+  "badge": "FIG 17-03",
+  "width": 1120,
+  "row_height": 150,
+  "states": [
+    {
+      "id": "flow",
+      "label": "1. 正常流动",
+      "sub": "buffered < HWM",
+      "row": 0,
+      "col": 0,
+      "tone": "green"
+    },
+    {
+      "id": "full",
+      "label": "2. 触发背压",
+      "sub": "write() === false",
+      "row": 0,
+      "col": 1,
+      "tone": "amber"
+    },
+    {
+      "id": "pause",
+      "label": "3. 上游暂停",
+      "sub": "source.pause()",
+      "row": 0,
+      "col": 2,
+      "tone": "blue"
+    },
+    {
+      "id": "flush",
+      "label": "4. 内核排空",
+      "sub": "buffered === 0",
+      "row": 1,
+      "col": 2,
+      "tone": "slate"
+    },
+    {
+      "id": "drain",
+      "label": "5. 发射 drain",
+      "sub": "source.resume()",
+      "row": 1,
+      "col": 1,
+      "tone": "green"
+    },
+    {
+      "id": "oom",
+      "label": "反例：无视 false",
+      "sub": "30s 积压 2.7 GiB",
+      "row": 1,
+      "col": 0,
+      "tone": "red"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "flow",
+      "to": "full",
+      "label": "达 64 KiB 水位",
+      "tone": "amber"
+    },
+    {
+      "from": "full",
+      "to": "pause",
+      "label": "正确停读",
+      "tone": "blue"
+    },
+    {
+      "from": "pause",
+      "to": "flush",
+      "label": "socket 写空",
+      "tone": "slate"
+    },
+    {
+      "from": "flush",
+      "to": "drain",
+      "label": "触发 drain",
+      "tone": "green"
+    },
+    {
+      "from": "drain",
+      "to": "flow",
+      "label": "恢复读流",
+      "tone": "green",
+      "curve": -16
+    },
+    {
+      "from": "full",
+      "to": "oom",
+      "label": "继续猛写",
+      "tone": "red"
+    }
+  ],
+  "guards_title": "背压闭环三条硬约束（state.js / writable.js / pipeline.js）",
+  "guards": [
+    "highWaterMark 是软水位而非硬上限：无视 write()===false 仍会无限追加缓冲直至 OOM",
+    "旧版 a.pipe(b) 在上游出错时不会自动销毁下游；生产一律使用 stream.pipeline()",
+    "Node 22+（#52037）Linux/macOS 默认 HWM 已从 16 KiB 提到 64 KiB，万级并发连接需重算内存"
+  ]
+}

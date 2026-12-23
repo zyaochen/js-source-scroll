@@ -1,0 +1,93 @@
+{
+  "type": "decision_tree",
+  "title": "Node.js 堆外 RSS 暴涨与出站 HTTP 挂起排障决策树",
+  "subtitle": "对照 process.memoryUsage().external / arrayBuffers 与 Undici 活跃连接数快速定位真因",
+  "badge": "FIG 17-09",
+  "width": 1140,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "症状是 RSS/arrayBuffers 暴涨，还是出站 fetch 偶发挂死？",
+      "detail": "先查 memoryUsage() 与活跃 socket 数"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "内存是随缓存条数缓慢爬升，还是大流量瞬间冲顶？",
+      "detail": "比对缓存对象存活期与流背压队列"
+    },
+    {
+      "id": "q3",
+      "kind": "question",
+      "label": "禁用 allowH2 或补齐 body.cancel() 后是否恢复？",
+      "detail": "对照 Undici Agent 配置与错误分支"
+    },
+    {
+      "id": "a1",
+      "kind": "answer",
+      "label": "64 KiB Buffer 池被小切片钉死",
+      "detail": "改 Buffer.allocUnsafeSlow 拷贝解绑再进缓存",
+      "tone": "red"
+    },
+    {
+      "id": "a2",
+      "kind": "answer",
+      "label": "流背压断裂或 64 KiB HWM 乘数",
+      "detail": "全量改 stream.pipeline()，高并发调低 HWM",
+      "tone": "amber"
+    },
+    {
+      "id": "a3",
+      "kind": "answer",
+      "label": "未消费 fetch 响应体锁死连接池",
+      "detail": "所有分支 await res.body?.cancel() + 收紧超时",
+      "tone": "blue"
+    },
+    {
+      "id": "a4",
+      "kind": "answer",
+      "label": "Undici HTTP/2 静默死会话",
+      "detail": "评估 allowH2: false + AbortSignal.timeout()",
+      "tone": "green"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "RSS / arrayBuffers 暴涨",
+      "tone": "red"
+    },
+    {
+      "from": "q1",
+      "to": "q3",
+      "label": "fetch 挂起 / UND_ERR_SOCKET",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "a1",
+      "label": "长命缓存持有小 Buffer",
+      "tone": "red"
+    },
+    {
+      "from": "q2",
+      "to": "a2",
+      "label": "管道积压 / 万级连接",
+      "tone": "amber"
+    },
+    {
+      "from": "q3",
+      "to": "a3",
+      "label": "存在早退分支未读 body",
+      "tone": "blue"
+    },
+    {
+      "from": "q3",
+      "to": "a4",
+      "label": "长连接 H2 偶发卡至 300s",
+      "tone": "green"
+    }
+  ]
+}

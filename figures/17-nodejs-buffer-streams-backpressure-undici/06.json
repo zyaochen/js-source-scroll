@@ -1,0 +1,72 @@
+{
+  "type": "log_tape",
+  "title": "Undici 8.14.1（Node.js v26.15.1 内置 fetch）连接池与超时参数总览",
+  "subtitle": "deps/undici/src/lib/dispatcher/client.js:309-320：默认 allowH2 开启，300s 响应头/体超时",
+  "badge": "FIG 17-06",
+  "width": 1120,
+  "panels": [
+    {
+      "label": "globalThis.fetch -> Agent -> Pool(origin) -> Client(socket) 分层结构",
+      "replicas": [
+        {
+          "label": "Agent & Pool 路由",
+          "role": "按 origin 建池",
+          "tone": "blue",
+          "entries": [
+            {
+              "idx": "pipelining",
+              "term": "默认 1",
+              "cmd": "kPipelining=1",
+              "state": "committed"
+            },
+            {
+              "idx": "H2 协商",
+              "term": "默认开",
+              "cmd": "allowH2 !== false",
+              "state": "leader"
+            }
+          ]
+        },
+        {
+          "label": "Keep-Alive 复用窗口",
+          "role": "防竞态断连",
+          "tone": "green",
+          "entries": [
+            {
+              "idx": "默认",
+              "term": "4 s",
+              "cmd": "keepAlive=4 s",
+              "state": "committed"
+            },
+            {
+              "idx": "阈值",
+              "term": "2 s",
+              "cmd": "threshold=2 s",
+              "state": "committed"
+            }
+          ]
+        },
+        {
+          "label": "慢响应超时护栏",
+          "role": "默认过宽需收紧",
+          "tone": "amber",
+          "entries": [
+            {
+              "idx": "headers",
+              "term": "300 s",
+              "cmd": "headers=300 s",
+              "state": "leader"
+            },
+            {
+              "idx": "body",
+              "term": "300 s",
+              "cmd": "body=300 s",
+              "state": "leader"
+            }
+          ]
+        }
+      ],
+      "callout": "生产陷阱：默认 300s headers/bodyTimeout 远超微服务 SLO，且未消费 body 会锁死连接槽"
+    }
+  ]
+}

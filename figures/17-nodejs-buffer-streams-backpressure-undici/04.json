@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "Node.js Streams vs WHATWG Web Streams 架构与开销对比",
+  "subtitle": "Node Streams 为事件驱动单回调；Web Streams 为每 chunk 分配 Promise，热路径适配器开销显著",
+  "badge": "FIG 17-04",
+  "width": 1140,
+  "name_col_width": 190,
+  "name_col_title": "对比维度",
+  "columns": [
+    "Node.js Streams (node:stream)",
+    "Web Streams (WHATWG)",
+    "工程选型建议"
+  ],
+  "rows": [
+    {
+      "name": "默认高水位 HWM",
+      "subtitle": "state.js vs 策略",
+      "badge": "64 KiB vs 1",
+      "tone": "blue",
+      "cells": [
+        "64 KiB（Win 16 KiB）；对象模式 16",
+        "默认 CountQueuing=1；字节流需显式设",
+        "高并发连接按需调低 HWM 防 RSS 飙升"
+      ]
+    },
+    {
+      "name": "背压信号机制",
+      "subtitle": "推/拉语义差异",
+      "badge": "bool vs Promise",
+      "tone": "amber",
+      "cells": [
+        "write() 返回 boolean + drain 事件",
+        "controller.desiredSize + pull() Promise",
+        "切勿把两个生态的信号语义混用"
+      ]
+    },
+    {
+      "name": "每 Chunk 分配开销",
+      "subtitle": "GC 压力差异",
+      "badge": "低 vs 高",
+      "tone": "green",
+      "cells": [
+        "同步回调直传 Buffer，零额外 Promise",
+        "每次 read() 返回新 Promise<{value,done}>",
+        "高吞吐大文件/代理优先 Node Streams"
+      ]
+    },
+    {
+      "name": "跨界互转成本",
+      "subtitle": "toWeb / fromWeb",
+      "badge": "尽量避免",
+      "tone": "red",
+      "cells": [
+        "adapters.js 双向桥接状态机",
+        "嵌套双层队列与微任务跳转",
+        "整条链路选定单一流生态，减少桥接"
+      ]
+    }
+  ],
+  "note": "源码定位：lib/internal/streams/state.js:12、lib/internal/webstreams/adapters.js"
+}

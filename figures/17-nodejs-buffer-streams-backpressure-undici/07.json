@@ -1,0 +1,92 @@
+{
+  "type": "spacetime",
+  "title": "未消费 fetch() 响应体导致连接池耗尽与 RSS 泄漏（CVE-2024-24750 / #3895）",
+  "subtitle": "仅判断 res.ok 就丢弃 Response 时，底层 socket 无法归还池且缓冲区持续滞留",
+  "badge": "FIG 17-07",
+  "width": 1120,
+  "nodes": [
+    {
+      "id": "app",
+      "label": "业务代码",
+      "role": "仅读 status",
+      "tone": "blue"
+    },
+    {
+      "id": "res",
+      "label": "Response.body",
+      "role": "ReadableStream",
+      "tone": "amber"
+    },
+    {
+      "id": "pool",
+      "label": "Undici Pool",
+      "role": "连接槽位",
+      "tone": "red"
+    },
+    {
+      "id": "srv",
+      "label": "上游服务",
+      "role": "回传 2 MB",
+      "tone": "slate"
+    }
+  ],
+  "events": [
+    {
+      "node": "res",
+      "t": 3,
+      "kind": "fault",
+      "label": "未消费也未 cancel()，缓冲滞留",
+      "tone": "red"
+    },
+    {
+      "node": "pool",
+      "t": 5,
+      "kind": "fault",
+      "label": "连接槽占满，后续 fetch 全线挂起",
+      "tone": "red"
+    }
+  ],
+  "messages": [
+    {
+      "from": "app",
+      "to": "pool",
+      "t1": 1,
+      "t2": 1,
+      "label": "const res = await fetch(url)",
+      "tone": "blue"
+    },
+    {
+      "from": "srv",
+      "to": "res",
+      "t1": 2,
+      "t2": 3,
+      "label": "推送响应头与响应体字节流",
+      "tone": "amber"
+    },
+    {
+      "from": "res",
+      "to": "app",
+      "t1": 3,
+      "t2": 3,
+      "label": "if (!res.ok) return; 丢弃 body",
+      "tone": "red"
+    },
+    {
+      "from": "pool",
+      "to": "app",
+      "t1": 5,
+      "t2": 6,
+      "label": "等到 bodyTimeout(300s) 才释放",
+      "tone": "red"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "res",
+      "t": 4,
+      "text": "硬规矩：任何 fetch() 分支必须 await res.body?.cancel() 或 res.arrayBuffer()/text() 消费完毕",
+      "side": "right",
+      "tone": "green"
+    }
+  ]
+}
