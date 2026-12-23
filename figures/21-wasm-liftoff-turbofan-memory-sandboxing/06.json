@@ -1,0 +1,66 @@
+{
+  "type": "matrix_diff",
+  "title": "Wasm 虚拟内存 8 GiB 笼膨胀与 Liftoff 启动提速定量测算",
+  "subtitle": "来源：calc/21.py（V8 14.6 kFullGuardSize32 = 8 GiB 与 10 MiB Wasm 模块示意算例）",
+  "badge": "FIG 21-06",
+  "width": 1140,
+  "name_col_width": 205,
+  "name_col_title": "测算项",
+  "columns": [
+    "物理内存 / 启动耗时",
+    "虚拟地址空间（VAS）",
+    "对比倍差",
+    "生产配置提醒"
+  ],
+  "rows": [
+    {
+      "name": "1 个 Memory32（16 MiB）",
+      "subtitle": "Trap Handler 默认开",
+      "badge": "VAS 8 GiB",
+      "tone": "green",
+      "cells": [
+        "16 MiB 物理 RAM",
+        "8 GiB VAS",
+        "512x VAS/RAM",
+        "普通单实例零压力"
+      ]
+    },
+    {
+      "name": "50 个 Memory32 实例",
+      "subtitle": "多租户池未复用",
+      "badge": "VAS 400 GiB",
+      "tone": "amber",
+      "cells": [
+        "800 MiB 物理 RAM",
+        "400 GiB VAS",
+        "512x VAS/RAM",
+        "需防容器 RLIMIT_AS 拦截"
+      ]
+    },
+    {
+      "name": "100 个 Memory32 实例",
+      "subtitle": "每请求新建 Memory",
+      "badge": "VAS 800 GiB",
+      "tone": "red",
+      "cells": [
+        "1,600 MiB 物理 RAM",
+        "800 GiB VAS",
+        "0.8 TiB 虚拟地址",
+        "ulimit -v 必抛 RangeError；须池化复用"
+      ]
+    },
+    {
+      "name": "10 MiB 模块冷启动",
+      "subtitle": "Liftoff vs 纯优化",
+      "badge": "快 25 倍",
+      "tone": "blue",
+      "cells": [
+        "Liftoff 200 ms vs 5,000 ms",
+        "代码空间按需增长",
+        "25.0x 启动提速",
+        "浏览器必用 instantiateStreaming"
+      ]
+    }
+  ],
+  "note": "受限虚拟内存环境如无法放开 ulimit -v，可传 --disable-wasm-trap-handler 回退至软件内联边界检查"
+}

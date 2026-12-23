@@ -1,0 +1,93 @@
+{
+  "type": "decision_tree",
+  "title": "WebAssembly 落地与生产排障决策树（选型 / 内存 / 跨界性能）",
+  "subtitle": "在纯 JS、Wasm 与 Node-API 之间取舍，并快速化解 8 GiB 笼耗尽与 JS↔Wasm 频繁跨界",
+  "badge": "FIG 21-09",
+  "width": 1140,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "计算瓶颈是否需要调用 OS/GPU，还是纯 CPU 密集算法？",
+      "detail": "决定走 Node-API 还是 Wasm"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "是否遇到 WebAssembly.Memory() 分配失败 RangeError？",
+      "detail": "检查 ulimit -v 与实例复用情况"
+    },
+    {
+      "id": "q3",
+      "kind": "question",
+      "label": "Wasm 实测反而比纯 JS 慢？",
+      "detail": "查 JS↔Wasm 跨界频次与字符串编解码"
+    },
+    {
+      "id": "a1",
+      "kind": "answer",
+      "label": "走 Node-API 原生扩展（JS-20）",
+      "detail": "需直接操作硬件、OS syscall 或庞大原生动态库",
+      "tone": "blue"
+    },
+    {
+      "id": "a2",
+      "kind": "answer",
+      "label": "池化复用 Memory / 查 ulimit -v",
+      "detail": "避免每请求建新 8 GiB 笼；必要时关 trap-handler",
+      "tone": "red"
+    },
+    {
+      "id": "a3",
+      "kind": "answer",
+      "label": "粗粒度批处理 + 直接读写线性内存",
+      "detail": "用 TypedArray 视图一次传整块数据，禁逐字符调用",
+      "tone": "amber"
+    },
+    {
+      "id": "a4",
+      "kind": "answer",
+      "label": "启用 Wasm SIMD / 多线程 SAB",
+      "detail": "用 instantiateStreaming + Worker 池榨干多核",
+      "tone": "green"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "a1",
+      "label": "强依赖 OS/硬件驱动",
+      "tone": "blue"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "纯 CPU / 跨平台 / 需崩溃隔离",
+      "tone": "green"
+    },
+    {
+      "from": "q2",
+      "to": "a2",
+      "label": "是（VAS 耗尽 / OOM）",
+      "tone": "red"
+    },
+    {
+      "from": "q2",
+      "to": "q3",
+      "label": "否（正常加载但查性能）",
+      "tone": "amber"
+    },
+    {
+      "from": "q3",
+      "to": "a3",
+      "label": "高频小函数跨界 / 字符串拷来拷去",
+      "tone": "amber"
+    },
+    {
+      "from": "q3",
+      "to": "a4",
+      "label": "大块密集算力仍不够快",
+      "tone": "green"
+    }
+  ]
+}

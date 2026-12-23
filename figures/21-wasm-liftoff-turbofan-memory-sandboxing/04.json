@@ -1,0 +1,72 @@
+{
+  "type": "log_tape",
+  "title": "Wasm 与 V8 Sandbox 协同防线：WasmTrustedInstanceData 迁出沙箱笼",
+  "subtitle": "wasm-objects.tq:37：关键线性内存基址、长度与跳转表迁入 TrustedSpace，防笼内任意写篡改",
+  "badge": "FIG 21-04",
+  "width": 1120,
+  "panels": [
+    {
+      "label": "沙箱内（不可信 1 TiB 笼）vs TrustedSpace（笼外受保护区）对象切分",
+      "replicas": [
+        {
+          "label": "沙箱内对象（可被损毁）",
+          "role": "In-Sandbox Heap",
+          "tone": "amber",
+          "entries": [
+            {
+              "idx": "包装",
+              "term": "Instance",
+              "cmd": "WasmInstanceObj",
+              "state": "committed"
+            },
+            {
+              "idx": "句柄",
+              "term": "4 B 索引",
+              "cmd": "TrustedPtr 句柄",
+              "state": "leader"
+            }
+          ]
+        },
+        {
+          "label": "TrustedPointerTable",
+          "role": "7-bit TypeTag",
+          "tone": "blue",
+          "entries": [
+            {
+              "idx": "查表",
+              "term": "隔离",
+              "cmd": "按句柄安全解引用",
+              "state": "committed"
+            },
+            {
+              "idx": "拦截",
+              "term": "类型标",
+              "cmd": "错配触发硬件崩溃",
+              "state": "committed"
+            }
+          ]
+        },
+        {
+          "label": "TrustedSpace（笼外）",
+          "role": "TrustedInstanceData",
+          "tone": "green",
+          "entries": [
+            {
+              "idx": "基址",
+              "term": "memory0",
+              "cmd": "真实线性内存基址",
+              "state": "leader"
+            },
+            {
+              "idx": "代码",
+              "term": "JumpTbl",
+              "cmd": "受控函数跳转表",
+              "state": "leader"
+            }
+          ]
+        }
+      ],
+      "callout": "安全演进：早期 WasmInstanceObject 裸存基址指针（CVE-2023-2033 逃逸跳板），现已全部外迁"
+    }
+  ]
+}

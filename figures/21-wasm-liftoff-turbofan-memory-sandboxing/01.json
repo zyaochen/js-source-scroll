@@ -1,0 +1,72 @@
+{
+  "type": "log_tape",
+  "title": "V8 14.6 WebAssembly 两级动态分层编译管线（Liftoff → Turboshaft）",
+  "subtitle": "流式下载同时单遍编译 Liftoff 极速启动，热函数按 wasm_tiering_budget 在后台升级至 Turboshaft",
+  "badge": "FIG 21-01",
+  "width": 1120,
+  "panels": [
+    {
+      "label": "WebAssembly.instantiateStreaming -> Liftoff (Tier 0) -> Turboshaft (Tier 1)",
+      "replicas": [
+        {
+          "label": "1. 流式解码校验",
+          "role": "module-decoder-impl",
+          "tone": "slate",
+          "entries": [
+            {
+              "idx": "流式",
+              "term": "分块",
+              "cmd": "边收字节边解码",
+              "state": "committed"
+            },
+            {
+              "idx": "类型",
+              "term": "100 万",
+              "cmd": "限 kV8MaxWasmTypes",
+              "state": "leader"
+            }
+          ]
+        },
+        {
+          "label": "2. Liftoff 基线编译",
+          "role": "单遍 ~50 MB/s",
+          "tone": "green",
+          "entries": [
+            {
+              "idx": "快启",
+              "term": "200 ms",
+              "cmd": "10 MiB 即刻可跑",
+              "state": "leader"
+            },
+            {
+              "idx": "预算",
+              "term": "计数",
+              "cmd": "热调用扣减 budget",
+              "state": "committed"
+            }
+          ]
+        },
+        {
+          "label": "3. Turboshaft 优化",
+          "role": "后台多线程",
+          "tone": "blue",
+          "entries": [
+            {
+              "idx": "优化",
+              "term": "CFG IR",
+              "cmd": "内联+类型检查消除",
+              "state": "committed"
+            },
+            {
+              "idx": "热换",
+              "term": "跳转表",
+              "cmd": "原子换 JumpTable",
+              "state": "leader"
+            }
+          ]
+        }
+      ],
+      "callout": "对比 JS 四级管线：Wasm 是静态强类型字节码，无需 Ignition 解释器与 IC 反馈向量"
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "type": "evolution_chain",
+  "title": "V8 WebAssembly 引擎演进：从静态沙箱到 WasmGC 与 Turboshaft（2018–2026）",
+  "subtitle": "速度、多语言覆盖与内存安全沙箱三线并进，但也不断引入新的编译器攻击面",
+  "badge": "FIG 21-08",
+  "width": 1140,
+  "steps": [
+    {
+      "era": "2018 · Liftoff",
+      "title": "流式基线编译器上线",
+      "problem": "单靠 TurboFan 编译大 Wasm 模块启动卡顿数秒",
+      "breakthrough": "单遍 Liftoff 极速出码 + 后台分层升级",
+      "new_pain": "需精细权衡双份代码内存与分层预算",
+      "tone": "green"
+    },
+    {
+      "era": "2023-11 · Chrome 119",
+      "title": "WasmGC 默认落地",
+      "problem": "Dart/Kotlin/Java 带第二套 GC 体积庞大易泄漏",
+      "breakthrough": "原生 struct/array 共享 V8 Orinoco 垃圾回收",
+      "new_pain": "类型系统复杂度大增，扩大解码校验面",
+      "tone": "blue"
+    },
+    {
+      "era": "2024 · CVE-2887 / 7965",
+      "title": "Wasm 类型与后端安全大考",
+      "problem": "Pwn2Own 类型节越界与 ARM64 零扩展在野利用",
+      "breakthrough": "收紧类型校验 + 外迁 WasmTrustedInstanceData",
+      "new_pain": "需持续加固 Turboshaft WasmGC 优化遍",
+      "tone": "red"
+    },
+    {
+      "era": "2025-2026 · V8 14.6",
+      "title": "Turboshaft + PKU 沙箱化",
+      "problem": "旧 Sea-of-Nodes 编译慢、RWX 页成逃逸目标",
+      "breakthrough": "全量迁至 Turboshaft CFG + 硬件 PKU 护页",
+      "new_pain": "64 位 8 GiB 笼在受限容器需显式池化",
+      "tone": "green"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "text": "在服务端运行用户上传的不可信 Wasm 时，务必及时跟进 Node.js/V8 安全版本（防 Wasm JIT 0-day）",
+      "tone": "amber"
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "type": "log_tape",
+  "title": "64 位 Wasm Memory32 的 8 GiB 虚拟保护笼（kFullGuardSize32）与 Trap Handler",
+  "subtitle": "backing-store.cc:35：利用硬件 MMU PROT_NONE 保护页省略软件边界检查，越界触发 SIGSEGV 转为 Wasm Trap",
+  "badge": "FIG 21-02",
+  "width": 1120,
+  "panels": [
+    {
+      "label": "V8 14.6 单个 Memory32 在 64 位系统上的 8 GiB 虚拟地址空间布局（旧版 10 GiB）",
+      "replicas": [
+        {
+          "label": "有效线性内存区",
+          "role": "0 .. N*64 KiB",
+          "tone": "green",
+          "entries": [
+            {
+              "idx": "可读写",
+              "term": "RW 页",
+              "cmd": "已提交物理内存",
+              "state": "committed"
+            },
+            {
+              "idx": "上限",
+              "term": "4 GiB",
+              "cmd": "最多 65,536 页",
+              "state": "committed"
+            }
+          ]
+        },
+        {
+          "label": "PROT_NONE 保护带",
+          "role": "总笼 8 GiB",
+          "tone": "red",
+          "entries": [
+            {
+              "idx": "覆盖",
+              "term": "u32+u32",
+              "cmd": "兜住最大基址+偏移",
+              "state": "leader"
+            },
+            {
+              "idx": "零物理",
+              "term": "仅 VAS",
+              "cmd": "不占物理 RAM/RSS",
+              "state": "committed"
+            }
+          ]
+        },
+        {
+          "label": "Trap Handler 信号流",
+          "role": "trap-handler.h",
+          "tone": "blue",
+          "entries": [
+            {
+              "idx": "越界",
+              "term": "SIGSEGV",
+              "cmd": "查受保护指令表",
+              "state": "leader"
+            },
+            {
+              "idx": "恢复",
+              "term": "Trap",
+              "cmd": "改 RIP 抛越界异常",
+              "state": "committed"
+            }
+          ]
+        }
+      ],
+      "callout": "坑点：100 个 Wasm Memory 实例仅用 1.6 GiB 物理 RAM，却划掉 800 GiB VAS，在 ulimit -v 下必报错"
+    }
+  ]
+}

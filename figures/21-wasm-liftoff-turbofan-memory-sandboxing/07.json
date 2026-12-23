@@ -1,0 +1,92 @@
+{
+  "type": "spacetime",
+  "title": "CVE-2024-2887（Pwn2Own 2024）：WasmGC 类型节校验缺口触发万能类型混淆",
+  "subtitle": "DecodeTypeSection 漏检总类型数上限（1,000,000），用户类型索引撞入 V8 内部保留堆类型区间",
+  "badge": "FIG 21-07",
+  "width": 1120,
+  "nodes": [
+    {
+      "id": "mod",
+      "label": "恶意 Wasm 模块",
+      "role": "超额类型声明",
+      "tone": "red"
+    },
+    {
+      "id": "dec",
+      "label": "DecodeTypeSection",
+      "role": "module-decoder",
+      "tone": "amber"
+    },
+    {
+      "id": "heap",
+      "label": "V8 WasmGC 堆",
+      "role": "内部类型索引",
+      "tone": "blue"
+    },
+    {
+      "id": "rwx",
+      "label": "Wasm JIT 代码页",
+      "role": "沙箱外跳板",
+      "tone": "red"
+    }
+  ],
+  "events": [
+    {
+      "node": "dec",
+      "t": 2,
+      "kind": "fault",
+      "label": "漏拦跨组累计超 kV8MaxWasmTypes",
+      "tone": "red"
+    },
+    {
+      "node": "heap",
+      "t": 3,
+      "kind": "fault",
+      "label": "用户类型别名内部 kStruct/kArray",
+      "tone": "red"
+    }
+  ],
+  "messages": [
+    {
+      "from": "mod",
+      "to": "dec",
+      "t1": 1,
+      "t2": 2,
+      "label": "提交超上限 WasmGC 递归类型组",
+      "tone": "red"
+    },
+    {
+      "from": "dec",
+      "to": "heap",
+      "t1": 2,
+      "t2": 3,
+      "label": "非法索引落入保留 HeapType 区间",
+      "tone": "amber"
+    },
+    {
+      "from": "heap",
+      "to": "mod",
+      "t1": 3,
+      "t2": 4,
+      "label": "获得沙箱内万能任意对象读写原语",
+      "tone": "red"
+    },
+    {
+      "from": "mod",
+      "to": "rwx",
+      "t1": 4,
+      "t2": 5,
+      "label": "串联 SAB 沙箱逃逸覆写 Wasm JIT 页",
+      "tone": "red"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "dec",
+      "t": 2,
+      "text": "Chrome 123.0.6312.86 修复：对全部类型声明严格执行 kV8MaxWasmTypes 硬上限并封堵逃逸链",
+      "side": "right",
+      "tone": "green"
+    }
+  ]
+}

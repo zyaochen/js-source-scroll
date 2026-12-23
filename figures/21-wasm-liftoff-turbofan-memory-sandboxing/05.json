@@ -1,0 +1,102 @@
+{
+  "type": "state_machine",
+  "title": "Wasm 函数从下载到 Liftoff 与 Turboshaft 热替换的生命周期",
+  "subtitle": "module-compiler.cc:1574：预算归零触发后台 Turboshaft 编译并原子切换 JumpTable 条目",
+  "badge": "FIG 21-05",
+  "width": 1120,
+  "row_height": 150,
+  "states": [
+    {
+      "id": "lazy",
+      "label": "1. 懒编译桩",
+      "sub": "JumpTable->LazyStub",
+      "row": 0,
+      "col": 0,
+      "tone": "slate"
+    },
+    {
+      "id": "lift",
+      "label": "2. Liftoff 执行",
+      "sub": "单遍快速机器码",
+      "row": 0,
+      "col": 1,
+      "tone": "green"
+    },
+    {
+      "id": "trig",
+      "label": "3. TriggerTierUp",
+      "sub": "tiering_budget<=0",
+      "row": 0,
+      "col": 2,
+      "tone": "amber"
+    },
+    {
+      "id": "bg",
+      "label": "4. 后台 Turboshaft",
+      "sub": "多线程优化编译",
+      "row": 1,
+      "col": 2,
+      "tone": "blue"
+    },
+    {
+      "id": "opt",
+      "label": "5. 优化态运行",
+      "sub": "原子覆写 JumpTable",
+      "row": 1,
+      "col": 1,
+      "tone": "green"
+    },
+    {
+      "id": "trap",
+      "label": "Wasm Trap 退出",
+      "sub": "越界/除零/栈溢出",
+      "row": 1,
+      "col": 0,
+      "tone": "red"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "lazy",
+      "to": "lift",
+      "label": "首次调用",
+      "tone": "green"
+    },
+    {
+      "from": "lift",
+      "to": "trig",
+      "label": "热函数耗尽预算",
+      "tone": "amber"
+    },
+    {
+      "from": "trig",
+      "to": "bg",
+      "label": "投递后台队列",
+      "tone": "blue"
+    },
+    {
+      "from": "bg",
+      "to": "opt",
+      "label": "编译完切换入口",
+      "tone": "green"
+    },
+    {
+      "from": "lift",
+      "to": "trap",
+      "label": "SIGSEGV/违规",
+      "tone": "red"
+    },
+    {
+      "from": "opt",
+      "to": "trap",
+      "label": "SIGSEGV/违规",
+      "tone": "red"
+    }
+  ],
+  "guards_title": "Wasm 分层与代码保护三条不变量（module-compiler.cc / wasm-code-manager.cc）",
+  "guards": [
+    "Wasm 静态强类型无需 JS 风格的 Speculative Deopt；Liftoff 升级 Turboshaft 为单向不可逆切换",
+    "后台 Turboshaft 写完机器码前，主线程继续无阻塞运行 Liftoff 代码，消除启动卡顿",
+    "在支持 Intel PKU / Apple MAP_JIT 的 CPU 上，Wasm 代码页写权限受硬件键严格收紧防 RWX 滥用"
+  ]
+}

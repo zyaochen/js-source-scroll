@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "经典 Wasm 线性内存 vs WasmGC（struct/array）核心架构对比",
+  "subtitle": "WasmGC（Chrome 119+ 默认启用）让 Dart/Kotlin/Java 直接共享 V8 Orinoco 垃圾回收器",
+  "badge": "FIG 21-03",
+  "width": 1140,
+  "name_col_width": 185,
+  "name_col_title": "对比维度",
+  "columns": [
+    "经典线性内存 Wasm（C/C++/Rust）",
+    "WasmGC（Dart/Kotlin/Java）",
+    "工程影响"
+  ],
+  "rows": [
+    {
+      "name": "堆内存与 GC 归属",
+      "subtitle": "自管 vs 共享 V8",
+      "badge": "消除双 GC",
+      "tone": "green",
+      "cells": [
+        "自带 malloc/GC 运行进 Linear Memory",
+        "WasmStruct/WasmArray 住进 V8 堆",
+        "二进制体积大降，消除跨界循环引用泄漏"
+      ]
+    },
+    {
+      "name": "类型系统与优化",
+      "subtitle": "无类型字节 vs 名义类型",
+      "badge": "静态特化",
+      "tone": "blue",
+      "cells": [
+        "线性内存只见字节偏移，别名难分析",
+        "强类型字段偏移固定，支持 ref.cast 消除",
+        "Turboshaft 可做激进内联与类型窄化"
+      ]
+    },
+    {
+      "name": "安全边界风险",
+      "subtitle": "沙箱内越界 vs 堆混淆",
+      "badge": "高危面变化",
+      "tone": "red",
+      "cells": [
+        "越界被 8 GiB Trap 笼截停，难直接碰 V8 堆",
+        "WasmGC 对象与 JS 同堆，类型混淆直击沙箱",
+        "如 CVE-2024-2887 需严格校验类型节"
+      ]
+    },
+    {
+      "name": "适用语言生态",
+      "subtitle": "系统 vs 托管语言",
+      "badge": "互补共存",
+      "tone": "slate",
+      "cells": [
+        "C / C++ / Rust / Zig / 音视频编解码",
+        "Dart(Flutter) / Kotlin / Java / OCaml",
+        "按源语言是否自带 GC 自然分流"
+      ]
+    }
+  ],
+  "note": "源码定位：deps/v8/src/wasm/turboshaft-graph-interface.cc、v8.dev/blog/wasm-gc-porting"
+}
