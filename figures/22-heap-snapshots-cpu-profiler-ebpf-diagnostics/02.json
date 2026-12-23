@@ -1,0 +1,65 @@
+{
+  "type": "log_tape",
+  "title": "V8 HeapSnapshot（全量 STW + 2x 峰值）vs SamplingHeapProfiler（512 KiB 泊松采样）",
+  "subtitle": "heap-snapshot-generator.cc vs sampling-heap-profiler.cc：精度与生产安全性的根本分界",
+  "badge": "FIG 22-02",
+  "width": 1120,
+  "panels": [
+    {
+      "label": "2 GiB 容器承载 1.2 GiB 活跃 V8 堆时，两种内存剖析手段的真实内存表现（calc/22.py）",
+      "replicas": [
+        {
+          "label": "writeHeapSnapshot()",
+          "role": "STW + 2.15x 峰值",
+          "tone": "red",
+          "entries": [
+            {
+              "idx": "1",
+              "term": "全停",
+              "cmd": "先跑一次全量 GC",
+              "state": "leader"
+            },
+            {
+              "idx": "2",
+              "term": "构图",
+              "cmd": "堆内建节点边+行号表",
+              "state": "leader"
+            },
+            {
+              "idx": "3",
+              "term": "结果",
+              "cmd": "2,580 MiB -> OOMKill",
+              "state": "leader"
+            }
+          ]
+        },
+        {
+          "label": "SamplingHeapProfiler",
+          "role": "泊松过程 512 KiB",
+          "tone": "green",
+          "entries": [
+            {
+              "idx": "1",
+              "term": "无偏",
+              "cmd": "按指数间隔抽样分配",
+              "state": "committed"
+            },
+            {
+              "idx": "2",
+              "term": "轻树",
+              "cmd": "弱回调追踪存活样本",
+              "state": "committed"
+            },
+            {
+              "idx": "3",
+              "term": "结果",
+              "cmd": "1,212 MiB -> 安全上线",
+              "state": "committed"
+            }
+          ]
+        }
+      ],
+      "callout": "核心策略：先用线上安全的 --heap-prof 锁定泄漏调用栈；确需看支配树时，先摘除流量再单机转储"
+    }
+  ]
+}

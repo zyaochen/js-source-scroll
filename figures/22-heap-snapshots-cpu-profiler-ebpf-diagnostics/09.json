@@ -1,0 +1,93 @@
+{
+  "type": "decision_tree",
+  "title": "Node.js 生产线上故障 5 分钟标准化排障总决策树",
+  "subtitle": "从告警第一秒起按「崩/慢/涨」三路分流，直达最低风险的取证工具",
+  "badge": "FIG 22-09",
+  "width": 1140,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "告警属于哪类症状：进程崩溃、延迟飙升，还是内存持续上涨？",
+      "detail": "先看退出码（137/139）、ELD 与 memoryUsage 四曲线"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "延迟飙升时 ELD P99 与 ELU 是否同步飙高？",
+      "detail": "一刀切开主线程阻塞与后台 I/O 排队"
+    },
+    {
+      "id": "q3",
+      "kind": "question",
+      "label": "内存上涨是 heapUsed 在涨，还是仅 RSS/arrayBuffers 在涨？",
+      "detail": "区分 V8 堆泄漏与堆外/原生内存泄漏"
+    },
+    {
+      "id": "a1",
+      "kind": "answer",
+      "label": "读 Diagnostic Report + Core Dump",
+      "detail": "查 JS/C++ 栈、exit 139 段错误或 137 cgroup OOM",
+      "tone": "red"
+    },
+    {
+      "id": "a2",
+      "kind": "answer",
+      "label": "抓 30s --cpu-prof / perf+jitdump",
+      "detail": "定位同步热点、去优化死循环或 GC/C++ 开销",
+      "tone": "blue"
+    },
+    {
+      "id": "a3",
+      "kind": "answer",
+      "label": "查 Diagnostics Channel 分段耗时",
+      "detail": "定位 DNS 线程池饥饿、Undici 连接池或下游慢",
+      "tone": "green"
+    },
+    {
+      "id": "a4",
+      "kind": "answer",
+      "label": "线上开 --heap-prof，摘流后三快照",
+      "detail": "heapUsed 涨查支配树；仅 RSS 涨查 Buffer/插件/glibc",
+      "tone": "amber"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "a1",
+      "label": "崩溃 / 频繁重启",
+      "tone": "red"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "延迟飙升 / 超时",
+      "tone": "blue"
+    },
+    {
+      "from": "q1",
+      "to": "q3",
+      "label": "内存缓慢或突发上涨",
+      "tone": "amber"
+    },
+    {
+      "from": "q2",
+      "to": "a2",
+      "label": "是（主线程卡死）",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "a3",
+      "label": "否（主线程闲置）",
+      "tone": "green"
+    },
+    {
+      "from": "q3",
+      "to": "a4",
+      "label": "对照 heapUsed 与 arrayBuffers",
+      "tone": "amber"
+    }
+  ]
+}

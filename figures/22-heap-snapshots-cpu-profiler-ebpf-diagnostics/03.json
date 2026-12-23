@@ -1,0 +1,96 @@
+{
+  "type": "state_machine",
+  "title": "Heap Snapshot「三快照法（Three-Snapshot）」定位真实内存泄漏流程",
+  "subtitle": "单份快照分不清「大缓存」与「真泄漏」；通过 S1 → 压测 → S2 → 压测 → S3 差集锁定只增不减的对象",
+  "badge": "FIG 22-03",
+  "width": 1120,
+  "row_height": 150,
+  "states": [
+    {
+      "id": "warm",
+      "label": "1. 预热稳态",
+      "sub": "排除冷启动缓存",
+      "row": 0,
+      "col": 0,
+      "tone": "slate"
+    },
+    {
+      "id": "s1",
+      "label": "2. 拍快照 S1",
+      "sub": "建立基线对象集",
+      "row": 0,
+      "col": 1,
+      "tone": "blue"
+    },
+    {
+      "id": "load1",
+      "label": "3. 施压 N 请求",
+      "sub": "触发疑似泄漏路径",
+      "row": 0,
+      "col": 2,
+      "tone": "amber"
+    },
+    {
+      "id": "s2",
+      "label": "4. 拍快照 S2",
+      "sub": "记录第 1 轮增量",
+      "row": 1,
+      "col": 2,
+      "tone": "blue"
+    },
+    {
+      "id": "s3",
+      "label": "5. 再压测拍 S3",
+      "sub": "取 S1..S2 间仍存活",
+      "row": 1,
+      "col": 1,
+      "tone": "green"
+    },
+    {
+      "id": "ret",
+      "label": "6. 查 Retainers",
+      "sub": "顺支配树找 GC Root",
+      "row": 1,
+      "col": 0,
+      "tone": "red"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "warm",
+      "to": "s1",
+      "label": "手动/自动 GC 后",
+      "tone": "blue"
+    },
+    {
+      "from": "s1",
+      "to": "load1",
+      "label": "回放流量",
+      "tone": "amber"
+    },
+    {
+      "from": "load1",
+      "to": "s2",
+      "label": "等待请求完成",
+      "tone": "blue"
+    },
+    {
+      "from": "s2",
+      "to": "s3",
+      "label": "二次回放",
+      "tone": "green"
+    },
+    {
+      "from": "s3",
+      "to": "ret",
+      "label": "Objects alloc S1-S2",
+      "tone": "red"
+    }
+  ],
+  "guards_title": "阅读 Heap Snapshot 支配树三条铁律",
+  "guards": [
+    "Shallow Size 是对象自身头+字段字节；Retained Size 才是释放它后能连带腾出的总堆字节",
+    "排查闭包泄漏重点盯 Context 对象与 Distance（距 GC Root 跳数最短的强引用路径）",
+    "若 RSS 暴涨但三快照堆大小完全不变，泄漏在堆外（Buffer / C++ 插件 / glibc 碎片），勿死磕 Snapshot"
+  ]
+}

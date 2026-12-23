@@ -1,0 +1,72 @@
+{
+  "type": "log_tape",
+  "title": "Linux perf + eBPF 穿透 JS / V8 C++ / libuv / 内核态的全栈火焰图管线",
+  "subtitle": "deps/v8/src/diagnostics/perf-jit.cc：为什么纯 JS --cpu-prof 盲区必须靠 perf + jitdump 补齐",
+  "badge": "FIG 22-05",
+  "width": 1120,
+  "panels": [
+    {
+      "label": "perf record -k mono -> jit-<pid>.dump（--perf-prof）-> perf inject --jit -> 全栈火焰图",
+      "replicas": [
+        {
+          "label": "1. 内核采样层",
+          "role": "perf / eBPF",
+          "tone": "blue",
+          "entries": [
+            {
+              "idx": "栈帧",
+              "term": "99 Hz",
+              "cmd": "采用户+内核态 PC 栈",
+              "state": "committed"
+            },
+            {
+              "idx": "时钟",
+              "term": "mono",
+              "cmd": "-k mono 对齐时间戳",
+              "state": "committed"
+            }
+          ]
+        },
+        {
+          "label": "2. V8 符号导出",
+          "role": "两代机制对比",
+          "tone": "amber",
+          "entries": [
+            {
+              "idx": "旧版",
+              "term": "map",
+              "cmd": "--perf-basic-prof",
+              "state": "leader"
+            },
+            {
+              "idx": "现代",
+              "term": "jitdump",
+              "cmd": "--perf-prof (精准)",
+              "state": "committed"
+            }
+          ]
+        },
+        {
+          "label": "3. 离线合并成图",
+          "role": "四层同框可见",
+          "tone": "green",
+          "entries": [
+            {
+              "idx": "注入",
+              "term": "inject",
+              "cmd": "perf inject --jit",
+              "state": "committed"
+            },
+            {
+              "idx": "成图",
+              "term": "SVG",
+              "cmd": "JS+V8+libuv+Kernel",
+              "state": "leader"
+            }
+          ]
+        }
+      ],
+      "callout": "Netflix 教训：无限制开 --perf-basic-prof 每天写爆 >1 GB /tmp 地图，生产用 -only-functions 或 --perf-prof"
+    }
+  ]
+}

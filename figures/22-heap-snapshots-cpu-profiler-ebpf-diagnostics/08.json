@@ -1,0 +1,47 @@
+{
+  "type": "evolution_chain",
+  "title": "Node.js 生产可观测性与剖析体系演进（2015–2026）",
+  "subtitle": "从侵入式 monkey-patch 与危险全堆转储，演进为泊松采样、原生频道与内核级 JIT 火焰图",
+  "badge": "FIG 22-08",
+  "width": 1140,
+  "steps": [
+    {
+      "era": "2015-2017 · 早期",
+      "title": "Inspector + perf-basic-prof",
+      "problem": "缺低开销生产剖析器，APM 靠篡改 require 埋点",
+      "breakthrough": "引入 Chrome DevTools 协议与 perf 符号映射",
+      "new_pain": "快照易炸容器，perf.map 日写 >1 GB（Netflix）",
+      "tone": "amber"
+    },
+    {
+      "era": "2019-2020 · Node 12/14",
+      "title": "Diagnostic Report + 泊松采样",
+      "problem": "崩溃缺现场，线上不敢开全量内存快照",
+      "breakthrough": "内建 --report-on-fatalerror 与 --heap-prof",
+      "new_pain": "跨异步追踪仍依赖昂贵 async_hooks",
+      "tone": "blue"
+    },
+    {
+      "era": "2021-2024 · Node 16-22",
+      "title": "Diagnostics Channel + jitdump",
+      "problem": "ESM 无法简单 monkey-patch，旧 perf.map 失真",
+      "breakthrough": "原生发布/订阅频道 + --perf-prof 精准符号",
+      "new_pain": "堆外 Buffer OOM 仍漏出 V8 堆钩子（#63952）",
+      "tone": "green"
+    },
+    {
+      "era": "2025-2026 · Node 26",
+      "title": "TracingChannel + AsyncContextFrame",
+      "problem": "全链路观测需要兼顾低损耗与异步上下文完整",
+      "breakthrough": "ALS 切至 V8 AsyncContextFrame + TracingChannel",
+      "new_pain": "仍需警惕无订阅提前分配与 OTel 传播 CPU 费",
+      "tone": "green"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "text": "终极信条：可观测工具本身绝不能成为压垮生产服务的最后一根稻草",
+      "tone": "green"
+    }
+  ]
+}

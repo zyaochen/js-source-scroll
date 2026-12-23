@@ -1,0 +1,66 @@
+{
+  "type": "matrix_diff",
+  "title": "线上四大疑难故障的「现象—盲区—必杀探针」速查矩阵",
+  "subtitle": "贯穿全卷 JS-01 至 JS-22：把本卷全部底层知识收口为一张可直接上值班台的诊断矩阵",
+  "badge": "FIG 22-07",
+  "width": 1140,
+  "name_col_width": 190,
+  "name_col_title": "故障画像",
+  "columns": [
+    "常见误诊与盲区",
+    "第一手必查指标",
+    "精准定位工具",
+    "本卷对应原理篇"
+  ],
+  "rows": [
+    {
+      "name": "V8 heapUsed 缓涨",
+      "subtitle": "数小时后 OOM",
+      "badge": "JS 堆泄漏",
+      "tone": "red",
+      "cells": [
+        "盲抓 Snapshot 直接炸容器",
+        "memoryUsage().heapUsed 斜率",
+        "SamplingHeapProfiler + 三快照法",
+        "JS-05 / JS-14 / JS-15"
+      ]
+    },
+    {
+      "name": "heapUsed 稳 / RSS 涨",
+      "subtitle": "容器 137 杀进程",
+      "badge": "堆外/碎片",
+      "tone": "amber",
+      "cells": [
+        "--heapsnapshot-near-heap-limit 不触发",
+        "arrayBuffers / external / smaps",
+        "Buffer 解绑排查 + ASan / jemalloc",
+        "JS-13 / JS-14 / JS-17 / JS-20"
+      ]
+    },
+    {
+      "name": "CPU 满 / ELD 飙升",
+      "subtitle": "P99 抖动百毫秒",
+      "badge": "主线程阻塞",
+      "tone": "blue",
+      "cells": [
+        "只看总核 CPU 误判有余量",
+        "ELD P99 > 50 ms & ELU > 0.85",
+        "--cpu-prof + --trace-deopt",
+        "JS-07 / JS-10 / JS-15 / JS-16"
+      ]
+    },
+    {
+      "name": "CPU 低 / ELD 低 / 超时",
+      "subtitle": "全线 EAI_AGAIN",
+      "badge": "线程池/连接",
+      "tone": "green",
+      "cells": [
+        "抓 CPU Profile 全是 (idle)",
+        "ELD < 10 ms 但外呼/FS 慢",
+        "Diagnostics Channel + perf/eBPF",
+        "JS-16 / JS-17"
+      ]
+    }
+  ],
+  "note": "源码基线覆盖全卷：Node.js v26.15.1 + V8 14.6.202.34 + libuv 1.52.1 + Undici 8.14.1"
+}

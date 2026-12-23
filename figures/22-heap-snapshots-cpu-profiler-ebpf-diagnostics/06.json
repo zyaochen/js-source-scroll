@@ -1,0 +1,92 @@
+{
+  "type": "spacetime",
+  "title": "生产容器误抓 writeHeapSnapshot() 引发二次雪崩 OOMKill（nodejs/node#50711）",
+  "subtitle": "在内存已逼近上限的容器里执行全堆快照，额外对象图与行号缓存瞬间推爆 cgroup 限制",
+  "badge": "FIG 22-06",
+  "width": 1120,
+  "nodes": [
+    {
+      "id": "ops",
+      "label": "运维 / 自动钩子",
+      "role": "near-heap-limit",
+      "tone": "amber"
+    },
+    {
+      "id": "v8",
+      "label": "V8 HeapSnapshot",
+      "role": "STW 构图",
+      "tone": "red"
+    },
+    {
+      "id": "cg",
+      "label": "Linux cgroup",
+      "role": "2 GiB 硬限",
+      "tone": "slate"
+    },
+    {
+      "id": "lb",
+      "label": "上游网关",
+      "role": "健康检查",
+      "tone": "blue"
+    }
+  ],
+  "events": [
+    {
+      "node": "v8",
+      "t": 2,
+      "kind": "fault",
+      "label": "主线程 STW 冻结 + 内存冲至 2.58 GiB",
+      "tone": "red"
+    },
+    {
+      "node": "cg",
+      "t": 4,
+      "kind": "fault",
+      "label": "触发 SIGKILL (137)，快照文件截断作废",
+      "tone": "red"
+    }
+  ],
+  "messages": [
+    {
+      "from": "ops",
+      "to": "v8",
+      "t1": 1,
+      "t2": 2,
+      "label": "堆达 1.2 GiB 触发 writeHeapSnapshot()",
+      "tone": "amber"
+    },
+    {
+      "from": "v8",
+      "to": "cg",
+      "t1": 2,
+      "t2": 3,
+      "label": "申请节点表与行号缓存（+1.38 GiB）",
+      "tone": "red"
+    },
+    {
+      "from": "lb",
+      "to": "v8",
+      "t1": 3,
+      "t2": 3,
+      "label": "探针无响应，请求超时扩散",
+      "tone": "blue"
+    },
+    {
+      "from": "cg",
+      "to": "ops",
+      "t1": 4,
+      "t2": 5,
+      "label": "容器被杀重启，只留 0 字节残缺快照",
+      "tone": "red"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "ops",
+      "t": 2,
+      "text": "合规动作：高危容器默认用 --heap-prof 采样；抓全量快照必须先摘流并设 heap-limit <= 40% 容器上限",
+      "side": "right",
+      "tone": "green"
+    }
+  ]
+}

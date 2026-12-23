@@ -1,0 +1,72 @@
+{
+  "type": "log_tape",
+  "title": "Node.js Diagnostics Channel 与 TracingChannel 零侵入埋点架构",
+  "subtitle": "lib/diagnostics_channel.js：用发布/订阅取代 monkey-patching，但须谨防无订阅时提前分配 context",
+  "badge": "FIG 22-04",
+  "width": 1120,
+  "panels": [
+    {
+      "label": "标准库/Undici/框架内建频道 -> hasSubscribers 快速短路 -> OTel / APM 订阅者",
+      "replicas": [
+        {
+          "label": "1. 事件发布侧",
+          "role": "热路径先判布尔",
+          "tone": "green",
+          "entries": [
+            {
+              "idx": "快判",
+              "term": "O(1)",
+              "cmd": "if (ch.hasSubscribers)",
+              "state": "leader"
+            },
+            {
+              "idx": "避坑",
+              "term": "零分配",
+              "cmd": "无订阅绝不建 ctx",
+              "state": "committed"
+            }
+          ]
+        },
+        {
+          "label": "2. TracingChannel 五钩子",
+          "role": "同步/异步全周期",
+          "tone": "blue",
+          "entries": [
+            {
+              "idx": "同步",
+              "term": "start/end",
+              "cmd": "traceSync 包裹",
+              "state": "committed"
+            },
+            {
+              "idx": "异步",
+              "term": "asyncEnd",
+              "cmd": "tracePromise+error",
+              "state": "committed"
+            }
+          ]
+        },
+        {
+          "label": "3. 生产订阅侧（OTel）",
+          "role": "与 ALS 联动传播",
+          "tone": "amber",
+          "entries": [
+            {
+              "idx": "上下文",
+              "term": "ALS",
+              "cmd": "AsyncContextFrame",
+              "state": "committed"
+            },
+            {
+              "idx": "代价",
+              "term": "CPU",
+              "cmd": "降采样只省导出费",
+              "state": "leader"
+            }
+          ]
+        }
+      ],
+      "callout": "反例警示（2026）：若 traceSync/tracePromise 在检查 hasSubscribers 前就构造默认对象，零订阅也会掉 ~20%"
+    }
+  ]
+}
