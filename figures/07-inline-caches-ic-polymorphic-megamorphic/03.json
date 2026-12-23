@@ -1,0 +1,61 @@
+{
+  "type": "log_tape",
+  "title": "双槽反馈向量编码：四态槽位布局与弱引用对比",
+  "subtitle": "FeedbackVector 每个 2 槽命名属性 IC (16 B on 8 B / 8 B on 4 B) 的槽位内容解码",
+  "badge": "JS-07 · 图 3",
+  "width": 1240,
+  "panels": [
+    {
+      "label": "命名属性 LoadProperty / SetNamed IC 双槽内容 (slot+0 = feedback, slot+1 = extra)",
+      "replicas": [
+        {
+          "label": "UNINITIALIZED",
+          "role": "初始态",
+          "tone": "slate",
+          "entries": [
+            {"idx": "slot+0", "term": "Strong", "cmd": "UninitSymbol", "state": "ghost"},
+            {"idx": "slot+1", "term": "Strong", "cmd": "UninitSymbol", "state": "ghost"}
+          ]
+        },
+        {
+          "label": "MONOMORPHIC",
+          "role": "单态 · 0 堆分配",
+          "tone": "green",
+          "entries": [
+            {"idx": "slot+0", "term": "Weak 11", "cmd": "Weak(Map_A)", "state": "committed"},
+            {"idx": "slot+1", "term": "Handler", "cmd": "Smi / DataHandler", "state": "committed"}
+          ]
+        },
+        {
+          "label": "POLYMORPHIC",
+          "role": "2–4 态 · 48–80 B",
+          "tone": "blue",
+          "entries": [
+            {"idx": "slot+0", "term": "Strong", "cmd": "WeakFixedArray", "state": "normal"},
+            {"idx": "slot+1", "term": "Sentinel", "cmd": "UninitSymbol", "state": "ghost"}
+          ]
+        },
+        {
+          "label": "MEGAMORPHIC",
+          "role": "超态 · 查表",
+          "tone": "red",
+          "entries": [
+            {"idx": "slot+0", "term": "Strong", "cmd": "MegamorphicSym", "state": "conflict"},
+            {"idx": "slot+1", "term": "Smi", "cmd": "IcCheckType", "state": "conflict"}
+          ]
+        },
+        {
+          "label": "MEGADOM",
+          "role": "API 共享 Getter",
+          "tone": "purple",
+          "entries": [
+            {"idx": "slot+0", "term": "Strong", "cmd": "MegaDOMSym", "state": "normal"},
+            {"idx": "slot+1", "term": "Strong", "cmd": "MegaDomHandler", "state": "normal"}
+          ]
+        }
+      ],
+      "callout": "弱 Map (低两位 11) 避免反馈槽钉死废弃形状；Keyed IC 单态则把 Name 存 slot+0、2 元 WeakFixedArray 存 slot+1"
+    }
+  ],
+  "note": "源码：deps/v8/src/objects/feedback-vector.cc:675-751, 1096-1144；WeakFixedArray 4 Map 占 80 B (8 B) / 40 B (4 B)"
+}

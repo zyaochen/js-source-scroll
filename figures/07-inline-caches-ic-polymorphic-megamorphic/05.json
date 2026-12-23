@@ -1,0 +1,33 @@
+{
+  "type": "spacetime",
+  "title": "LoadIC 汇编快慢路径：四级探查与运行时回退",
+  "subtitle": "deps/v8/src/ic/accessor-assembler.cc:3266-3586 LoadIC_BytecodeHandler -> LoadIC_Noninlined -> Runtime",
+  "badge": "JS-07 · 图 5",
+  "width": 1240,
+  "lane_height": 74,
+  "nodes": [
+    {"id": "ign", "label": "Ignition / Sparkplug", "role": "GetNamedProperty", "tone": "ink", "icon": "bolt"},
+    {"id": "fv", "label": "FeedbackVector 槽", "role": "Monomorphic / Poly", "tone": "green"},
+    {"id": "sc", "label": "Load StubCache", "role": "Primary(2048)+Sec(512)", "tone": "amber"},
+    {"id": "rt", "label": "Runtime::LoadIC_Miss", "role": "C++ LookupIterator", "tone": "red", "icon": "server"}
+  ],
+  "messages": [
+    {"from": "ign", "to": "fv", "t1": 0.5, "t2": 1.3, "label": "1. TryMonomorphicCase: TaggedEqual(weak_map)", "tone": "green"},
+    {"from": "fv", "to": "ign", "t1": 1.5, "t2": 2.3, "label": "命中 Smi kField: 无栈帧读偏移直返 (~1.5 ns)", "tone": "green", "style": "dashed"},
+    {"from": "ign", "to": "fv", "t1": 3.0, "t2": 3.9, "label": "2. HandlePolymorphicCase: 逆序扫 WeakFixedArray(2-4)", "tone": "blue"},
+    {"from": "fv", "to": "ign", "t1": 4.1, "t2": 4.9, "label": "命中第 k 项 Handler (~4.0 ns)", "tone": "blue", "style": "dashed"},
+    {"from": "ign", "to": "sc", "t1": 5.6, "t2": 6.6, "label": "3. MegamorphicSymbol -> 哈希探 Primary -> Secondary", "tone": "amber"},
+    {"from": "sc", "to": "ign", "t1": 6.8, "t2": 7.6, "label": "命中返回 Handler (~20.0 ns)", "tone": "amber", "style": "dashed"},
+    {"from": "sc", "to": "rt", "t1": 8.2, "t2": 9.3, "label": "4. 双重未命中 -> 建 ExitFrame 进 C++ Miss", "tone": "red", "style": "slow"},
+    {"from": "rt", "to": "sc", "t1": 9.5, "t2": 10.6, "label": "LookupIterator + ComputeHandler + StubCache::Set", "tone": "red", "style": "dashed"}
+  ],
+  "events": [
+    {"node": "fv", "t": 1.4, "label": "无栈帧直出", "tone": "green", "kind": "commit", "pos": "above"},
+    {"node": "sc", "t": 8.0, "label": "34.32% 颠簸失配", "tone": "red", "kind": "crash", "pos": "below"},
+    {"node": "rt", "t": 9.4, "label": "~350 ns 慢路径", "tone": "red", "kind": "dot", "pos": "below"}
+  ],
+  "callouts": [
+    {"node": "ign", "t": 2.4, "text": "LoadIC_BytecodeHandler 为单态与多态前 2 项刻意省略栈帧", "side": "top", "tone": "blue"}
+  ],
+  "note": "源码：accessor-assembler.cc:70-143, 3193-3384；延迟算例口径见 calc/07.py"
+}

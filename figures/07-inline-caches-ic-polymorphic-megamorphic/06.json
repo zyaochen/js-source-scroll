@@ -1,0 +1,56 @@
+{
+  "type": "matrix_diff",
+  "title": "三张 60 KiB 两级缓存：活跃对超容触发颠簸",
+  "subtitle": "load_stub_cache_ (Primary 2048 + Secondary 512 = 2560 项) 均匀访问仿真结果",
+  "badge": "JS-07 · 图 6",
+  "width": 1240,
+  "name_col_title": "活跃 (Map, Name) 对数 M",
+  "name_col_width": 230,
+  "columns": ["理论 Primary 冲突率", "仿真 Primary 命中", "仿真 Secondary 兜底", "双重未命中 (进 C++)", "缓存状态判定"],
+  "col_weights": [1.0, 1.0, 1.0, 1.15, 1.25],
+  "rows": [
+    {
+      "name": "M = 64 对",
+      "subtitle": "轻度超态 (如 16 形状 x 4 键)",
+      "badge": "健康",
+      "tone": "green",
+      "cells": ["3.03%", "98.43%", "1.57%", "0.00%", "几乎全命中 Primary"]
+    },
+    {
+      "name": "M = 512 对",
+      "subtitle": "中度超态 (占总槽 20%)",
+      "badge": "稳态",
+      "tone": "green",
+      "cells": ["22.09%", "90.64%", "9.36%", "0.00%", "Victim 二级表完全吸收冲突"]
+    },
+    {
+      "name": "M = 1,024 对",
+      "subtitle": "较高超态 (占总槽 40%)",
+      "badge": "临界前",
+      "tone": "blue",
+      "cells": ["39.32%", "79.43%", "20.57%", "0.00%", "20% 探查退化为二次哈希"]
+    },
+    {
+      "name": "M = 2,048 对",
+      "subtitle": "触达 Primary 容量上限",
+      "badge": "拐点",
+      "tone": "amber",
+      "cells": ["63.20%", "63.41%", "23.20%", "13.40%", "开始频发 C++ LoadIC_Miss"]
+    },
+    {
+      "name": "M = 3,200 对",
+      "subtitle": "超总槽 1.25 倍 (算例 5.4)",
+      "badge": "颠簸",
+      "tone": "red",
+      "cells": ["79.04%", "49.73%", "15.94%", "34.32%", "单次读均耗飙至 133.26 ns"]
+    },
+    {
+      "name": "M = 4,096 对",
+      "subtitle": "超总槽 1.60 倍 (动态键爆炸)",
+      "badge": "雪崩",
+      "tone": "red",
+      "cells": ["86.47%", "42.93%", "12.54%", "44.53%", "近半探查跌落 C++ 慢路径"]
+    }
+  ],
+  "note": "单张表 2560 x 24 B = 60 KiB，全 Isolate 3 张 (load/store/define_own) 共 180 KiB (8 B)；200,000 次探查仿真见 calc/07.py"
+}

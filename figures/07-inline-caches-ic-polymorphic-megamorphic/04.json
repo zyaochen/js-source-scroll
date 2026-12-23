@@ -1,0 +1,62 @@
+{
+  "type": "log_tape",
+  "title": "Smi 位域压榨极限：读写处理器占满 31 位边界",
+  "subtitle": "deps/v8/src/ic/handler-configuration.h 位域布局与 DataHandler 堆对象对照",
+  "badge": "JS-07 · 图 4",
+  "width": 1300,
+  "panels": [
+    {
+      "label": "Smi Handler 无堆分配位域编码 (需兼容 31-bit 压缩 Smi 与 32-bit 非压缩 Smi)",
+      "replicas": [
+        {
+          "label": "Load JS kField",
+          "role": "20 / 31 bit",
+          "tone": "green",
+          "entries": [
+            {"idx": "0..3", "term": "4b", "cmd": "Kind=kField", "state": "committed"},
+            {"idx": "4..5", "term": "2b", "cmd": "Chk|Lookup", "state": "normal"},
+            {"idx": "6..8", "term": "3b", "cmd": "W0|Inobj|Dbl", "state": "committed"},
+            {"idx": "9..19", "term": "11b", "cmd": "FieldIndex", "state": "committed"},
+            {"idx": "20..30", "term": "11b", "cmd": "未用裕量", "state": "ghost"}
+          ]
+        },
+        {
+          "label": "Load Wasm",
+          "role": "31 / 31 bit",
+          "tone": "blue",
+          "entries": [
+            {"idx": "0..3", "term": "4b", "cmd": "Kind=kField", "state": "normal"},
+            {"idx": "4..6", "term": "3b", "cmd": "Flags|Wasm=1", "state": "normal"},
+            {"idx": "7..10", "term": "4b", "cmd": "WasmType", "state": "committed"},
+            {"idx": "11..30", "term": "20b", "cmd": "WasmOffset", "state": "conflict"}
+          ]
+        },
+        {
+          "label": "Store kField",
+          "role": "31 / 31 bit",
+          "tone": "amber",
+          "entries": [
+            {"idx": "0..3", "term": "4b", "cmd": "Kind(12种)", "state": "normal"},
+            {"idx": "4..5", "term": "2b", "cmd": "Chk|Lookup", "state": "normal"},
+            {"idx": "6..15", "term": "10b", "cmd": "Descriptor", "state": "committed"},
+            {"idx": "16..19", "term": "4b", "cmd": "Inobj|Repr3", "state": "committed"},
+            {"idx": "20..30", "term": "11b", "cmd": "FieldIndex", "state": "conflict"}
+          ]
+        },
+        {
+          "label": "DataHandler",
+          "role": "24–48 B (8B)",
+          "tone": "purple",
+          "entries": [
+            {"idx": "+0", "term": "8B", "cmd": "map", "state": "normal"},
+            {"idx": "+8", "term": "8B", "cmd": "smi_handler_", "state": "committed"},
+            {"idx": "+16", "term": "8B", "cmd": "validity_cell_", "state": "conflict"},
+            {"idx": "+24..40", "term": "0-24B", "cmd": "data1..data3", "state": "normal"}
+          ]
+        }
+      ],
+      "callout": "编译期 static_assert 锁死 31 位边界；仅原型链读、过渡写与访问器才在堆上分配 24–48 B DataHandler"
+    }
+  ],
+  "note": "源码：handler-configuration.h:49-155, 261-319；data-handler.h:21-66；calc/07.py"
+}

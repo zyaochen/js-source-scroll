@@ -1,0 +1,59 @@
+{
+  "type": "evolution_chain",
+  "title": "从代码补丁到数据驱动：V8 内联缓存三代演进",
+  "subtitle": "Node.js v26.15.1 / V8 14.6.202.34 内联缓存架构演化脉络",
+  "badge": "JS-07 · 图 1",
+  "width": 1240,
+  "cols": 3,
+  "steps": [
+    {
+      "era": "第 1 代 · V8 早期 (Full-codegen)",
+      "title": "原生机器码补丁 IC",
+      "problem": "每次属性读都在代码页内联调用原生 Stub，未命中就动态生成机器码并原地覆写调用目标",
+      "breakthrough": "首次把哈希表查找折叠成单条 Map 比对 + 常量偏移加载",
+      "new_pain": "每条不同偏移都需独立机器码页，触碰 W^X 写保护与基线代码占堆约三分之一",
+      "tone": "amber"
+    },
+    {
+      "era": "第 2 代 · Ignition + Data-driven IC",
+      "title": "Smi 位域与 DataHandler 数据驱动",
+      "problem": "Ignition 无可覆写原生调用点，必须把缓存状态从机器码搬回堆上数据槽",
+      "breakthrough": "FeedbackVector 存弱 Map 与 31 位 Smi Handler，通用 CSA 处理器解码执行零代码生成",
+      "new_pain": "原型链属性、访问器与过渡写无法塞进单 Smi，仍需跨层校验整条原型链",
+      "tone": "blue"
+    },
+    {
+      "era": "第 3 代 · V8 14.6 全管线协同",
+      "title": "两级 StubCache + 弱引用 ValidityCell",
+      "problem": "多态超 4 个 Map 后退化超态、原型改写易致全进程失效与内存泄漏",
+      "breakthrough": "3 张 60 KiB 两级直映 StubCache + 弱 NativeContext 有效性 Cell + 21 枚 Protector",
+      "new_pain": "超态活跃对超 2560 仍会颠簸回退 C++，Protector 一旦失效全 Isolate 永久降级",
+      "tone": "green"
+    }
+  ],
+  "branches": [
+    {
+      "title": "单态 / 多态 (1–4 Map)",
+      "detail": "FeedbackVector 槽内直接命中，零 C++ 边界切换，并为 Maglev/Turboshaft 提供精确 Map 推测",
+      "tone": "green"
+    },
+    {
+      "title": "超态 (MEGAMORPHIC)",
+      "detail": "跳过反馈槽直查 load/store/define_own 三张全局两级 StubCache，JIT 放弃单态内联",
+      "tone": "red"
+    },
+    {
+      "title": "原型与全局守卫",
+      "detail": "DataHandler 持 ValidityCell、LoadGlobalIC 持 PropertyCell，变更 O(1) 触发失配与去优化",
+      "tone": "blue"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "title": "源码基线",
+      "text": "deps/v8/src/ic/{ic,handler-configuration,stub-cache,accessor-assembler}.* (V8 14.6.202.34)",
+      "tone": "slate"
+    }
+  ],
+  "note": "数据口径：Node.js v26.15.1 (V8 14.6.202.34, kTaggedSize = 8 B)；calc/07.py"
+}

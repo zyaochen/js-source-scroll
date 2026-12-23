@@ -1,0 +1,76 @@
+{
+  "type": "decision_tree",
+  "title": "线上 IC 退化与原型失效排障治理决策树",
+  "subtitle": "结合 --log-ic、--trace-protector-invalidation 与 --cpu-prof 快速定位根因",
+  "badge": "JS-07 · 图 9",
+  "width": 1240,
+  "nodes": [
+    {
+      "id": "q0",
+      "kind": "question",
+      "label": "热函数 CPU 飙高 / IC 命中率跌落",
+      "detail": "先用 --log-ic 查 0->1->P->N 跃迁与 LoadIC_Miss 频次",
+      "tone": "blue"
+    },
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "是否同厂闭包共享同一 FeedbackVector？",
+      "detail": "多类对象流经同一工厂返回闭包 (如 Node #67433)",
+      "tone": "amber"
+    },
+    {
+      "id": "r1",
+      "kind": "recommend",
+      "label": "拆为独立命名函数或按类型分派",
+      "detail": "隔离 FeedbackVector 恢复单态，耗时可从 53 ns 降至 22 ns",
+      "tone": "green"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "同一调用点接收者 Map 是否超过 4 个？",
+      "detail": "检查动态可选字段、乱序初始化或 AST 变体爆炸",
+      "tone": "amber"
+    },
+    {
+      "id": "r2",
+      "kind": "recommend",
+      "label": "统一外壳形状 + 变体下沉 data/links",
+      "detail": "公共字段同序全量初始化 (TypeScript #51880/#59198 模式)",
+      "tone": "green"
+    },
+    {
+      "id": "q3",
+      "kind": "question",
+      "label": "是否触发 Protector 或 Prototype 失效？",
+      "detail": "开启 --trace-protector-invalidation 与 --trace-prototype-users",
+      "tone": "amber"
+    },
+    {
+      "id": "a1",
+      "kind": "antipattern",
+      "label": "移除原型补丁 / 全局变量混态赋值",
+      "detail": "禁止向 Array/Object.prototype 挂索引键或运行时改写内置原型",
+      "tone": "red"
+    },
+    {
+      "id": "r3",
+      "kind": "recommend",
+      "label": "收敛动态键到 Map 容器隔离 StubCache",
+      "detail": "避免活跃 (Map, Name) 对超 2560 引发全进程 StubCache 颠簸",
+      "tone": "green"
+    }
+  ],
+  "edges": [
+    {"from": "q0", "to": "q1", "label": "存在 N (MEGAMORPHIC)", "tone": "red"},
+    {"from": "q0", "to": "q3", "label": "存在 ^ (RECOMPUTE) / 频繁去优化", "tone": "amber"},
+    {"from": "q1", "to": "r1", "label": "是", "tone": "green"},
+    {"from": "q1", "to": "q2", "label": "否", "tone": "blue"},
+    {"from": "q2", "to": "r2", "label": "是 (>4 Map)", "tone": "green"},
+    {"from": "q2", "to": "r3", "label": "否 (键名爆炸)", "tone": "blue"},
+    {"from": "q3", "to": "a1", "label": "是 (原型/Protector 触发)", "tone": "red"},
+    {"from": "q3", "to": "r3", "label": "否 (StubCache 冲突)", "tone": "green"}
+  ],
+  "note": "诊断标志位：--log-ic, --trace-protector-invalidation, --trace-prototype-users (flag-definitions.h:1054, 3103, 3143)"
+}

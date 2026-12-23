@@ -1,0 +1,85 @@
+{
+  "type": "state_machine",
+  "title": "全局属性槽四态退化与 Protector 永久熔断",
+  "subtitle": "PropertyCellType (property-details.h:253) 与 21 枚全 Isolate Protector (protectors.h:18)",
+  "badge": "JS-07 · 图 8",
+  "width": 1240,
+  "row_height": 148,
+  "states": [
+    {
+      "id": "undef",
+      "label": "kUndefined (1)",
+      "sub": "初始 undefined · Pre-Mono",
+      "row": 0,
+      "col": 0,
+      "tone": "slate"
+    },
+    {
+      "id": "const",
+      "label": "kConstant (2)",
+      "sub": "仅赋值一次 · 可常量折叠",
+      "row": 0,
+      "col": 1,
+      "tone": "green",
+      "icon": "bolt"
+    },
+    {
+      "id": "ctype",
+      "label": "kConstantType (3)",
+      "sub": "同 Smi 或同稳定 Map",
+      "row": 0,
+      "col": 2,
+      "tone": "blue"
+    },
+    {
+      "id": "mut",
+      "label": "kMutable (0)",
+      "sub": "终态 · 放弃类型特化",
+      "row": 0,
+      "col": 3,
+      "tone": "amber"
+    },
+    {
+      "id": "pvalid",
+      "label": "Protector = 1 (Valid)",
+      "sub": "21 枚隔离级 PropertyCell",
+      "row": 1,
+      "col": 0,
+      "tone": "green",
+      "icon": "crown"
+    },
+    {
+      "id": "pinval",
+      "label": "Protector = 0 (Invalid)",
+      "sub": "永久失效 · 触发全量去优化",
+      "row": 1,
+      "col": 2,
+      "tone": "red",
+      "icon": "crash"
+    },
+    {
+      "id": "cve",
+      "label": "CVE-2021-30632 缺口",
+      "sub": "kConstantType 遇不稳定 Map 漏挂依赖",
+      "row": 1,
+      "col": 3,
+      "tone": "red",
+      "icon": "bolt"
+    }
+  ],
+  "transitions": [
+    {"from": "undef", "to": "const", "label": "首次赋非 undefined", "tone": "green"},
+    {"from": "const", "to": "ctype", "label": "赋新值但同稳定 Map", "tone": "blue"},
+    {"from": "const", "to": "mut", "label": "值与类型均变化", "tone": "amber", "curve": -32},
+    {"from": "ctype", "to": "mut", "label": "Map 失稳或跨类赋值", "tone": "amber"},
+    {"from": "pvalid", "to": "pinval", "label": "改内置原型/Symbol 属性", "tone": "red"},
+    {"from": "ctype", "to": "cve", "label": "旧版省略 !is_stable() 退出", "tone": "red", "dashed": true}
+  ],
+  "guards_title": "全局属性与 Protector 守卫（objects.cc:6091-6186 & js-native-context-specialization.cc:1036）",
+  "guards": [
+    "PropertyCell (40 B on 8 B) 任何状态跃迁均调用 DependentCode::DeoptimizeDependencyGroups 清理依赖优化代码",
+    "CVE-2021-30632 修复后：kConstantType 遇到 !map.is_stable() 在 ReduceGlobalAccess 直接 return NoChange() 并强制 DependOnStableMap",
+    "21 枚 Protector（NoElements/ArraySpecies/PromiseThen/MegaDOM 等）失效不可逆，仅随 Isolate 销毁重置"
+  ],
+  "note": "源码：deps/v8/src/objects/objects.cc:6091-6186, execution/protectors.h:18-103, v8/v8@6391d7a"
+}

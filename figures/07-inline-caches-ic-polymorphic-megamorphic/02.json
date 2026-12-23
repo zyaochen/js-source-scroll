@@ -1,0 +1,96 @@
+{
+  "type": "state_machine",
+  "title": "八态内联缓存格：单态到超态单向退化路径",
+  "subtitle": "deps/v8/src/common/globals.h:1817 InlineCacheState 与 ic.cc:826 SetCache 状态格",
+  "badge": "JS-07 · 图 2",
+  "width": 1240,
+  "row_height": 150,
+  "states": [
+    {
+      "id": "nofb",
+      "label": "NO_FEEDBACK (X)",
+      "sub": "冷函数未分配 FeedbackVector",
+      "row": 0,
+      "col": 0,
+      "tone": "slate",
+      "icon": "zzz"
+    },
+    {
+      "id": "uninit",
+      "label": "UNINITIALIZED (0)",
+      "sub": "从未执行 · 哨兵符号",
+      "row": 0,
+      "col": 1,
+      "tone": "ink"
+    },
+    {
+      "id": "mono",
+      "label": "MONOMORPHIC (1)",
+      "sub": "1 个弱 Map + 1 个 Handler",
+      "row": 0,
+      "col": 2,
+      "tone": "green",
+      "icon": "bolt"
+    },
+    {
+      "id": "recomp",
+      "label": "RECOMPUTE (^)",
+      "sub": "同 Map 原型失效或 Map 废弃",
+      "row": 0,
+      "col": 3,
+      "tone": "amber",
+      "icon": "clock"
+    },
+    {
+      "id": "generic",
+      "label": "GENERIC (G)",
+      "sub": "CallIC 通用态 / 停收反馈",
+      "row": 1,
+      "col": 0,
+      "tone": "slate"
+    },
+    {
+      "id": "poly",
+      "label": "POLYMORPHIC (P)",
+      "sub": "2–4 个 Map · WeakFixedArray",
+      "row": 1,
+      "col": 1,
+      "tone": "blue"
+    },
+    {
+      "id": "mega",
+      "label": "MEGAMORPHIC (N)",
+      "sub": ">4 Map · 查两级 StubCache",
+      "row": 1,
+      "col": 2,
+      "tone": "red",
+      "icon": "crash"
+    },
+    {
+      "id": "megadom",
+      "label": "MEGADOM (D)",
+      "sub": "多 DOM API 共享同 Getter",
+      "row": 1,
+      "col": 3,
+      "tone": "purple"
+    }
+  ],
+  "transitions": [
+    {"from": "nofb", "to": "uninit", "label": "扣尽 8x 预算分配向量", "tone": "slate"},
+    {"from": "uninit", "to": "mono", "label": "首次 Miss", "tone": "green"},
+    {"from": "mono", "to": "recomp", "label": "ValidityCell 失效", "tone": "amber"},
+    {"from": "recomp", "to": "mono", "label": "重算新 Handler", "tone": "green", "curve": 28},
+    {"from": "mono", "to": "poly", "label": "第 2 个不同 Map", "tone": "blue"},
+    {"from": "poly", "to": "mega", "label": "有效 Map > 4 或键变化", "tone": "red"},
+    {"from": "poly", "to": "megadom", "label": "实验开关 + API 对象", "tone": "purple", "dashed": true, "curve": 48},
+    {"from": "megadom", "to": "mega", "label": "Protector 失效 / 非 API", "tone": "red"},
+    {"from": "mono", "to": "generic", "label": "CallIC 多目标退化", "tone": "slate", "dashed": true}
+  ],
+  "guards_title": "状态机核心不变量（deps/v8/src/ic/ic.cc & feedback-vector.cc）",
+  "guards": [
+    "单调退化：常规执行仅沿 0 -> 1 -> P(<=4) -> N 单向推进，不自动回退单态（仅 Major GC ClearSlots 清空死弱引用槽可复位）",
+    "多态硬上限：DEFAULT_MAX_POLYMORPHIC_MAP_COUNT = 4（可由 --max-valid-polymorphic-map-count 覆盖），同时过滤废弃 Map 数量上限为 4",
+    "转超态预热：SetCache 在 POLYMORPHIC 跌入 MEGAMORPHIC 前调用 CopyICToMegamorphicCache 将已有 Map-Handler 对灌入 StubCache"
+  ],
+  "note": "字母标记来自 IC::TransitionMarkFromState (ic.cc:59-79)，可通过 --log-ic 采集"
+}

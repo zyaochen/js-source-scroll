@@ -1,0 +1,41 @@
+{
+  "type": "quorum_ring",
+  "title": "原型链失效传播树：一次改写清空整枝缓存",
+  "subtitle": "PrototypeInfo.prototype_users 弱链表反向登记与 ValidityCell 级联失效",
+  "badge": "JS-07 · 图 7",
+  "width": 1280,
+  "body_height": 480,
+  "mode": "quorum",
+  "nodes": [
+    {"id": "objp", "label": "Object.prototype", "tag": "根原型 (改写源)", "x": 0.48, "y": 0.13, "tone": "red", "icon": "crash"},
+    {"id": "pa", "label": "ProtoA.prototype", "tag": "PrototypeInfo 80B", "x": 0.24, "y": 0.44, "tone": "amber"},
+    {"id": "pb", "label": "ProtoB.prototype", "tag": "PrototypeInfo 80B", "x": 0.74, "y": 0.44, "tone": "amber"},
+    {"id": "ma1", "label": "ChildA1 Map", "tag": "Cell=Invalid", "x": 0.13, "y": 0.80, "tone": "blue"},
+    {"id": "ma2", "label": "ChildA2 Map", "tag": "Cell=Invalid", "x": 0.42, "y": 0.88, "tone": "blue"},
+    {"id": "mb1", "label": "ChildB1 Map", "tag": "Cell=Invalid", "x": 0.80, "y": 0.82, "tone": "blue"}
+  ],
+  "groups": [
+    {"label": "左支级联失效", "members": ["pa", "ma1", "ma2"], "tone": "amber"},
+    {"label": "右支级联失效", "members": ["pb", "mb1"], "tone": "red"}
+  ],
+  "edges": [
+    {"from": "objp", "to": "pa", "label": "users[1]", "tone": "red"},
+    {"from": "objp", "to": "pb", "label": "users[2]", "tone": "red"},
+    {"from": "pa", "to": "ma1", "label": "Weak", "tone": "amber"},
+    {"from": "pa", "to": "ma2", "label": "Weak", "tone": "amber"},
+    {"from": "pb", "to": "mb1", "label": "Weak", "tone": "amber"}
+  ],
+  "side_notes": [
+    {
+      "title": "V8 14.6 新编码",
+      "text": "有效 Cell 存 MakeWeak(NativeContext)，失效写入 kClearedWeakValue (map.cc:2545, js-objects.cc:5253)",
+      "tone": "blue"
+    },
+    {
+      "title": "单指令 O(1) 检验",
+      "text": "热路径 CheckPrototypeValidityCell 仅读 1 次 Cell，无需爬链；改写原型一次即全枝 Miss",
+      "tone": "green"
+    }
+  ],
+  "note": "源码：deps/v8/src/objects/js-objects.cc:5237-5326 (InvalidatePrototypeChainsInternal), map.cc:2506-2549"
+}
