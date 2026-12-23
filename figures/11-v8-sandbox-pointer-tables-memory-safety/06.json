@@ -1,0 +1,92 @@
+{
+  "type": "quorum_ring",
+  "mode": "quorum",
+  "title": "沙箱硬件加固与纵深防线：软件表隔离、PKU 硬件权限域与字节码验证",
+  "subtitle": "对照 hardware-support.h 与 bytecode-verifier.cc：四道互锁防线把「任意读写」锁在 1 TiB 笼内",
+  "badge": "纵深防御",
+  "width": 1180,
+  "body_height": 340,
+  "nodes": [
+    {
+      "id": "sbx",
+      "label": "1 TiB 沙箱",
+      "tag": "前后端 36G 保护页",
+      "angle": -90,
+      "tone": "amber"
+    },
+    {
+      "id": "tbl",
+      "label": "五大句柄表",
+      "tag": "Tag + Shift 校验",
+      "angle": 0,
+      "tone": "blue"
+    },
+    {
+      "id": "pku",
+      "label": "硬件 PKU 域",
+      "tag": "pkey 隔离写权限",
+      "angle": 90,
+      "tone": "green"
+    },
+    {
+      "id": "bc",
+      "label": "BytecodeVerifier",
+      "tag": "信任前验证字节码",
+      "angle": 180,
+      "tone": "slate"
+    }
+  ],
+  "groups": [
+    {
+      "label": "软件地址隔离层",
+      "members": [
+        "sbx",
+        "tbl"
+      ],
+      "tone": "blue"
+    },
+    {
+      "label": "硬件与元数据防线",
+      "members": [
+        "pku",
+        "bc"
+      ],
+      "tone": "green"
+    }
+  ],
+  "edges": [
+    {
+      "from": "sbx",
+      "to": "tbl",
+      "label": "句柄替换原生指针",
+      "tone": "blue",
+      "curve": 15
+    },
+    {
+      "from": "tbl",
+      "to": "pku",
+      "label": "PKU 锁定表只读态",
+      "tone": "green",
+      "curve": 15
+    },
+    {
+      "from": "bc",
+      "to": "sbx",
+      "label": "防伪造字节码逃逸",
+      "tone": "slate",
+      "curve": 15
+    }
+  ],
+  "side_notes": [
+    {
+      "title": "BoundedSize",
+      "text": "右移 29 位将长度封顶于 32 GiB - 1 B，确保越界必撞 36 GiB 保护页安全崩毁。",
+      "tone": "amber"
+    },
+    {
+      "title": "Node.js v26 现实",
+      "text": "common.gypi 默认 v8_enable_sandbox=0，服务端隔离不可误把单进程当沙箱。",
+      "tone": "red"
+    }
+  ]
+}

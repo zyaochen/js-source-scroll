@@ -1,0 +1,98 @@
+{
+  "type": "spacetime",
+  "title": "CVE-2023-2033 逃逸链与 CVE-2025-8880 并发 TOCTOU 破壁模型",
+  "subtitle": "从早期 Wasm 表裸指针漏出，到沙箱完善后攻击面转向并发线程竞态篡改共享字段",
+  "badge": "公开安全事故",
+  "width": 1180,
+  "nodes": [
+    {
+      "id": "bug",
+      "label": "JIT 类型混淆",
+      "role": "获得沙箱内读写",
+      "tone": "amber"
+    },
+    {
+      "id": "wasm",
+      "label": "早期 Wasm 表",
+      "role": "旧版存原生码指针",
+      "tone": "red"
+    },
+    {
+      "id": "race",
+      "label": "并发 Worker 线程",
+      "role": "CVE-2025-8880 竞态",
+      "tone": "red"
+    },
+    {
+      "id": "fix",
+      "label": "V8 14.6 防御",
+      "role": "TrustedSpace + 原子校验",
+      "tone": "green"
+    }
+  ],
+  "events": [
+    {
+      "node": "bug",
+      "t": 1,
+      "kind": "start",
+      "label": "CVE-2023-2033 取得堆内任意读写",
+      "tone": "amber"
+    },
+    {
+      "node": "wasm",
+      "t": 2,
+      "kind": "warn",
+      "label": "改写 WasmIndirectFunctionTable 裸指针逃逸",
+      "tone": "red"
+    },
+    {
+      "node": "race",
+      "t": 3,
+      "kind": "warn",
+      "label": "2025 年转攻并发 TOCTOU 篡改沙箱共享状态",
+      "tone": "red"
+    },
+    {
+      "node": "fix",
+      "t": 4,
+      "kind": "end",
+      "label": "Wasm 元数据迁入 TrustedSpace + 读后复制校验",
+      "tone": "green"
+    }
+  ],
+  "messages": [
+    {
+      "from": "bug",
+      "to": "wasm",
+      "t1": 1,
+      "t2": 2,
+      "label": "2023 逃逸路径（已封堵）",
+      "tone": "red"
+    },
+    {
+      "from": "bug",
+      "to": "race",
+      "t1": 1,
+      "t2": 3,
+      "label": "2025 并发竞态路径",
+      "tone": "amber"
+    },
+    {
+      "from": "race",
+      "to": "fix",
+      "t1": 3,
+      "t2": 4,
+      "label": "SBXCHECK + TrustedSpace 封口",
+      "tone": "green"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "fix",
+      "t": 4,
+      "text": "沙箱内任意字段随时可能被并发改写，读进栈寄存器后再校验是新铁律",
+      "side": "right",
+      "tone": "green"
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "type": "matrix_diff",
+  "title": "【示意】多租户边缘运行时：开启 V8 Sandbox 的表解引用与内存成本",
+  "subtitle": "对照 v8.dev/blog/sandbox（<=1% 开销）与 calc/11.py 算例：虚拟保留 1.44 GiB，活跃物理占用仅 1.91 MiB",
+  "badge": "算例对照",
+  "width": 1180,
+  "name_col_width": 200,
+  "name_col_title": "运行配置",
+  "columns": [
+    "指针压缩 / 沙箱状态",
+    "单 Isolate 堆上限",
+    "100 万次/s 查表 CPU 成本",
+    "安全隔离边界"
+  ],
+  "rows": [
+    {
+      "name": "Node.js v26 默认构建",
+      "subtitle": "common.gypi 默认",
+      "badge": "大堆优先",
+      "tone": "amber",
+      "cells": [
+        "压缩=0 / 沙箱=0",
+        "无 4 GiB 笼限（支持数十 GiB）",
+        "0.00%（原生 64 位直寻址）",
+        "无进程内沙箱，依赖 OS 进程/容器"
+      ]
+    },
+    {
+      "name": "Chrome / 边缘沙箱构建",
+      "subtitle": "v8_enable_sandbox=1",
+      "badge": "开销 <=1%",
+      "tone": "green",
+      "cells": [
+        "压缩=1 / 沙箱=1（1 TiB）",
+        "单笼 4 GiB（可多 IsolateGroup）",
+        "1.50 ms/s（单核 0.15%，实测总 <=1%）",
+        "堆内任意读写锁死在 1 TiB 笼内"
+      ]
+    }
+  ],
+  "note": "注：20 万活跃句柄（10 万 EPT + 5 万 TPT + 5 万 JDT）仅耗 1.91 MiB 物理内存；详细公式见 calc/11.py。"
+}

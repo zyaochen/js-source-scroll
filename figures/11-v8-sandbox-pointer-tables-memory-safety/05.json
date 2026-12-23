@@ -1,0 +1,98 @@
+{
+  "type": "spacetime",
+  "title": "JSDispatchTable 前向 CFI 调用路径与签名防错配机制",
+  "subtitle": "对照 js-dispatch-table.h:172-230：JSFunction 仅持 32 位句柄，入口与参数个数由沙箱外 PKU 保护表权威给出",
+  "badge": "控制流完整性",
+  "width": 1180,
+  "nodes": [
+    {
+      "id": "fn",
+      "label": "JSFunction（沙箱内）",
+      "role": "仅存 dispatch_handle",
+      "tone": "amber"
+    },
+    {
+      "id": "jdt",
+      "label": "JSDispatchTable（沙箱外）",
+      "role": "PKU 写保护表",
+      "tone": "green"
+    },
+    {
+      "id": "cpu",
+      "label": "调用桩 / JIT 代码",
+      "role": "校验参数个数",
+      "tone": "blue"
+    },
+    {
+      "id": "code",
+      "label": "目标机器码入口",
+      "role": "有效 JS 入口点",
+      "tone": "green"
+    }
+  ],
+  "events": [
+    {
+      "node": "fn",
+      "t": 1,
+      "kind": "start",
+      "label": "读取 32 位 handle（已被左移 8 位）",
+      "tone": "amber"
+    },
+    {
+      "node": "jdt",
+      "t": 2,
+      "kind": "msg",
+      "label": "右移索引表项，取 entrypoint+argc",
+      "tone": "green"
+    },
+    {
+      "node": "cpu",
+      "t": 3,
+      "kind": "msg",
+      "label": "对齐期望 argc，防栈参数错配",
+      "tone": "blue"
+    },
+    {
+      "node": "code",
+      "t": 4,
+      "kind": "end",
+      "label": "仅能跳转合法 JS 函数入口",
+      "tone": "green"
+    }
+  ],
+  "messages": [
+    {
+      "from": "fn",
+      "to": "jdt",
+      "t1": 1,
+      "t2": 2,
+      "label": "handle >> 8 零分支查表",
+      "tone": "amber"
+    },
+    {
+      "from": "jdt",
+      "to": "cpu",
+      "t1": 2,
+      "t2": 3,
+      "label": "返回 entrypoint + parameter_count",
+      "tone": "green"
+    },
+    {
+      "from": "cpu",
+      "to": "code",
+      "t1": 3,
+      "t2": 4,
+      "label": "CALL entrypoint（升级分层只需改此项）",
+      "tone": "blue"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "jdt",
+      "t": 2,
+      "text": "即便沙箱内伪造 JSFunction，也无法编造不存在的入口地址或错配参数个数",
+      "side": "right",
+      "tone": "green"
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+{
+  "type": "decision_tree",
+  "title": "服务端运行不可信 JS 或排查沙箱违例崩溃时的架构决策树",
+  "subtitle": "先核实 Node.js 构建是否启用 V8 Sandbox，再按租户隔离等级选型并接入 --sandbox-testing",
+  "badge": "安全选型路由",
+  "width": 1180,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "业务是否会执行不可信第三方 JS？",
+      "detail": "插件 / 用户脚本 / 多租户 FaaS"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "当前运行时是标准 Node.js 吗？",
+      "detail": "v26.15.1 默认 v8_enable_sandbox=0"
+    },
+    {
+      "id": "r1",
+      "kind": "recommend",
+      "label": "采用 OS 进程 + seccomp / microVM 强隔离",
+      "detail": "绝不可仅用 vm.runInNewContext 或同进程 Worker 隔离不可信代码",
+      "tone": "green"
+    },
+    {
+      "id": "r2",
+      "kind": "recommend",
+      "label": "启用 V8 Sandbox + IsolateGroup + PKU 纵深防线",
+      "detail": "参考边缘 FaaS，配合进程/容器外层沙箱组成双层隔离",
+      "tone": "blue"
+    },
+    {
+      "id": "q3",
+      "kind": "question",
+      "label": "自定义 V8 嵌入式开发出现原生扩展崩溃？",
+      "detail": "排查外部指针表标签或跨沙箱读写"
+    },
+    {
+      "id": "r3",
+      "kind": "recommend",
+      "label": "用 --sandbox-testing 跑内存破坏回归测试",
+      "detail": "开启 v8_enable_memory_corruption_api 抓沙箱外越界写入",
+      "tone": "amber"
+    },
+    {
+      "id": "r4",
+      "kind": "recommend",
+      "label": "保持标准非沙箱大堆并及时跟进 LTS 安全补丁",
+      "detail": "免受 4 GiB 笼限，降低单进程内存治理复杂度",
+      "tone": "green"
+    },
+    {
+      "id": "r5",
+      "kind": "antipattern",
+      "label": "切忌在沙箱内对象直接存裸 C++ 指针",
+      "detail": "原生扩展必须经 ExternalPointerTable 或受管句柄间接引用",
+      "tone": "red"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "是（不可信脚本）",
+      "tone": "red"
+    },
+    {
+      "from": "q1",
+      "to": "q3",
+      "label": "否（完全可信自研代码）",
+      "tone": "green"
+    },
+    {
+      "from": "q2",
+      "to": "r1",
+      "label": "标准 Node.js（无 V8 沙箱）",
+      "tone": "red"
+    },
+    {
+      "from": "q2",
+      "to": "r2",
+      "label": "自编译 V8 / 边缘沙箱引擎",
+      "tone": "blue"
+    },
+    {
+      "from": "q3",
+      "to": "r3",
+      "label": "有自研 C++ 宿主或原生绑定",
+      "tone": "amber"
+    },
+    {
+      "from": "q3",
+      "to": "r4",
+      "label": "纯业务 JS / 标准 Node.js",
+      "tone": "green"
+    },
+    {
+      "from": "r3",
+      "to": "r5",
+      "label": "排查到裸指针写回 JS 堆",
+      "tone": "red"
+    }
+  ]
+}

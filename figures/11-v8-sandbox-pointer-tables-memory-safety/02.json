@@ -1,0 +1,104 @@
+{
+  "type": "log_tape",
+  "title": "1,096 GiB 虚拟地址空间布局：前后端 36 GiB 保护带与 1 TiB 沙箱",
+  "subtitle": "对照 v8-internal.h:234-292：右移 24 位封死偏移、32 GiB BoundedSize 上限不越过 36 GiB 保护页",
+  "badge": "地址空间布局",
+  "width": 1180,
+  "panels": [
+    {
+      "label": "沙箱及前后不可访问保护区（总保留 1,096 GiB VAS）",
+      "replicas": [
+        {
+          "label": "前保护区 36G",
+          "role": "PROT_NONE 拦截负越界",
+          "tone": "red",
+          "entries": [
+            {
+              "idx": "-36G",
+              "term": "Guard",
+              "cmd": "32G+4G 不可读写",
+              "state": "stale"
+            }
+          ]
+        },
+        {
+          "label": "1 TiB 沙箱区",
+          "role": "不可信内存域",
+          "tone": "amber",
+          "entries": [
+            {
+              "idx": "0..4G",
+              "term": "Cage",
+              "cmd": "4 GiB 指针压缩堆",
+              "state": "committed"
+            },
+            {
+              "idx": "4G..1T",
+              "term": "Buf",
+              "cmd": "ArrayBuffer 托管区",
+              "state": "committed"
+            }
+          ]
+        },
+        {
+          "label": "后保护区 36G",
+          "role": "PROT_NONE 拦截正越界",
+          "tone": "red",
+          "entries": [
+            {
+              "idx": "+36G",
+              "term": "Guard",
+              "cmd": "兜住 32G 越界读",
+              "state": "stale"
+            }
+          ]
+        }
+      ],
+      "callout": "SandboxedPointer = base + (raw >> 24)，数学保证必落 1 TiB 内"
+    },
+    {
+      "label": "沙箱外部可信区（TrustedSpace + 五大句柄表，总保留 1.44 GiB VAS）",
+      "replicas": [
+        {
+          "label": "TrustedSpace",
+          "role": "沙箱外托管堆",
+          "tone": "green",
+          "entries": [
+            {
+              "idx": "T-Obj",
+              "term": "Safe",
+              "cmd": "Bytecode / Code",
+              "state": "leader"
+            },
+            {
+              "idx": "Wasm",
+              "term": "Safe",
+              "cmd": "WasmTrustedData",
+              "state": "committed"
+            }
+          ]
+        },
+        {
+          "label": "五大外部句柄表",
+          "role": "1,472 MiB 连续保留",
+          "tone": "blue",
+          "entries": [
+            {
+              "idx": "EPT/CPT",
+              "term": "512/128M",
+              "cmd": "外部与代码表",
+              "state": "committed"
+            },
+            {
+              "idx": "TPT/JDT",
+              "term": "64/256M",
+              "cmd": "可信与派发表",
+              "state": "leader"
+            }
+          ]
+        }
+      ],
+      "callout": "即使沙箱内被任意篡改，也无法直接触碰外部地址"
+    }
+  ]
+}

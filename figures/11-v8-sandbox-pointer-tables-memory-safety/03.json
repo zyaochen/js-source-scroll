@@ -1,0 +1,78 @@
+{
+  "type": "matrix_diff",
+  "title": "V8 14.6 五大沙箱外句柄表：容量、表项布局与零越界检查移位编码",
+  "subtitle": "对照 v8-internal.h 与 globals.h：所有表均用左移句柄保证索引恒低于表容量，免去运行期边界分支",
+  "badge": "句柄表全景",
+  "width": 1180,
+  "name_col_width": 195,
+  "name_col_title": "沙箱外句柄表",
+  "columns": [
+    "虚拟保留 / 表项大小",
+    "移位与最大句柄数",
+    "隔离保护的目标对象",
+    "安全校验机制"
+  ],
+  "rows": [
+    {
+      "name": "ExternalPointerTable",
+      "subtitle": "EPT（每 Isolate）",
+      "badge": "64M 条",
+      "tone": "blue",
+      "cells": [
+        "512 MiB / 8 B",
+        "shift=6 -> 67,108,864",
+        "DOM / Node 宿主 C++ 原生对象",
+        "7 位 TypeTag（bits 49..55）+ 1 位 GC Mark"
+      ]
+    },
+    {
+      "name": "CppHeapPointerTable",
+      "subtitle": "Oilpan 专用表",
+      "badge": "64M 条",
+      "tone": "blue",
+      "cells": [
+        "512 MiB / 8 B",
+        "shift=6 -> 67,108,864",
+        "CppHeap 统一回收的 C++ 包装对象",
+        "独立 TypeTag 范围校验防跨类混淆"
+      ]
+    },
+    {
+      "name": "TrustedPointerTable",
+      "subtitle": "TPT（可信对象）",
+      "badge": "8M 条",
+      "tone": "green",
+      "cells": [
+        "64 MiB / 8 B",
+        "shift=9 -> 8,388,608",
+        "BytecodeArray / RegExp / WasmTrustedData",
+        "IndirectPointerTag 严格类型匹配"
+      ]
+    },
+    {
+      "name": "CodePointerTable",
+      "subtitle": "CPT（代码指针）",
+      "badge": "8M 条",
+      "tone": "amber",
+      "cells": [
+        "128 MiB / 16 B",
+        "shift=9 -> 8,388,608",
+        "InstructionStream 入口 + Code 对象",
+        "低位 marker=0x1 区分 TPT，直取 entrypoint"
+      ]
+    },
+    {
+      "name": "JSDispatchTable",
+      "subtitle": "JDT（Leaptiering）",
+      "badge": "16M 条",
+      "tone": "green",
+      "cells": [
+        "256 MiB / 16 B",
+        "shift=8 -> 16,777,216",
+        "JSFunction 入口 + parameter_count",
+        "前向 CFI + 签名对齐 + Intel PKU 写保护"
+      ]
+    }
+  ],
+  "note": "注：5 张表合计仅占用 1,472 MiB（1.44 GiB）虚拟地址空间，物理内存按需分页提交（20 万活跃句柄约 1.91 MiB）。"
+}

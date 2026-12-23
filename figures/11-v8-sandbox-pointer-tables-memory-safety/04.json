@@ -1,0 +1,67 @@
+{
+  "type": "log_tape",
+  "title": "ExternalPointerTable 64 位表项位排布：7 位类型标签阻断跨类伪造",
+  "subtitle": "对照 v8-internal.h:339-347：攻击者即便篡改沙箱内 32 位句柄下标，标签错配即得无效高地址崩溃",
+  "badge": "位级编码",
+  "width": 1180,
+  "panels": [
+    {
+      "label": "64 位 ExternalPointerTableEntry 位字段（8 B）",
+      "replicas": [
+        {
+          "label": "高 8 位（63..56）",
+          "role": "保留 / 签位",
+          "tone": "slate",
+          "entries": [
+            {
+              "idx": "63..56",
+              "term": "8b",
+              "cmd": "零/高地址位",
+              "state": "committed"
+            }
+          ]
+        },
+        {
+          "label": "TypeTag（55..49）",
+          "role": "7 位（128 种类型）",
+          "tone": "red",
+          "entries": [
+            {
+              "idx": "55..49",
+              "term": "7b Tag",
+              "cmd": "期望标签异或解包",
+              "state": "leader"
+            }
+          ]
+        },
+        {
+          "label": "MarkBit（48）",
+          "role": "1 位 GC 标记",
+          "tone": "amber",
+          "entries": [
+            {
+              "idx": "48",
+              "term": "1b",
+              "cmd": "防悬空槽 UAF",
+              "state": "committed"
+            }
+          ]
+        },
+        {
+          "label": "原生指针载荷（47..0）",
+          "role": "48 位虚拟地址",
+          "tone": "green",
+          "entries": [
+            {
+              "idx": "47..0",
+              "term": "48b Ptr",
+              "cmd": "真实 C++ 对象地址",
+              "state": "committed"
+            }
+          ]
+        }
+      ],
+      "callout": "解引用 = entry & ~tag（或 XOR）：标签错则高位非零直接 SIGSEGV！"
+    }
+  ]
+}

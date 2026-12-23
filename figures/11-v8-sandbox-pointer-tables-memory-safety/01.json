@@ -1,0 +1,43 @@
+{
+  "type": "evolution_chain",
+  "title": "V8 内存安全防御三代演进：逐个修洞到 1 TiB 进程内沙箱",
+  "subtitle": "面对动态 JIT 逻辑缺陷难以根绝的现实，把防御重心从「杜绝堆损坏」转变为「关死逃逸出口」",
+  "badge": "演进脉络",
+  "width": 1180,
+  "steps": [
+    {
+      "era": "传统防御期（2015–2021）",
+      "title": "修补单个 JIT 类型混淆洞",
+      "problem": "Typer / LoadElimination 缺陷直接给出任意地址读写与 RWX 覆盖",
+      "breakthrough": "引入 W^X 写保护与指针压缩 4 GiB 笼，抬高利用门槛",
+      "new_pain": "堆对象仍存原生 C++ 与代码指针，篡改即可劫持 RIP",
+      "tone": "slate"
+    },
+    {
+      "era": "V8 Sandbox 奠基（2022–2024）",
+      "title": "1 TiB 沙箱 + 外部/代码指针表",
+      "problem": "单靠 4 GiB 笼无法约束 ArrayBuffer 越界与外部对象指针伪造",
+      "breakthrough": "2024 Chrome 123 纳入 VRP，实测开销 <=1%，原生指针全面出笼",
+      "new_pain": "Wasm 表与字节码元数据一度留在沙箱内被用于破壁",
+      "tone": "blue"
+    },
+    {
+      "era": "V8 14.6（Node.js v26.15.1）",
+      "title": "TrustedSpace + JSDispatchTable + 硬件 PKU",
+      "problem": "并发 TOCTOU 篡改与函数签名错配仍威胁前向控制流完整性",
+      "breakthrough": "五大沙箱外句柄表 + TrustedSpace + PKU 硬件写保护 + 字节码验证",
+      "new_pain": "Node.js v26 默认因大堆需求保持 v8_enable_sandbox=0，服务端仍需进程隔离",
+      "tone": "green"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "text": "威胁模型：假设攻击者已握有沙箱内任意并发读写",
+      "tone": "red"
+    },
+    {
+      "text": "纯软件开销 <= 1%（Speedometer / JetStream）",
+      "tone": "green"
+    }
+  ]
+}
