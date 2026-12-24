@@ -12,7 +12,7 @@
 - 64 位零开销越界检查靠硬件 MMU 陷阱实现，且 V8 14.6 单笼已收窄至 8 GiB：Wasm 单页固定 64 KiB（`kWasmPageSize = 0x10000`），`memory32` 最大 65,536 页（4 GiB）；在 64 位平台开启 Trap Handler 时，`deps/v8/src/objects/backing-store.cc:35` 为每个 `WebAssembly.Memory` 保留 `kFullGuardSize32 = 8 * GB` 虚拟地址空间（从早期 10 GiB 演进收窄），越界读写触发 `SIGSEGV` 由 `trap-handler` 捕获转为 Wasm Trap [[1]](https://github.com/nodejs/node/blob/v26.15.1/deps/v8/src/wasm/wasm-constants.h)[[2]](https://github.com/nodejs/node/blob/v26.15.1/deps/v8/src/wasm/wasm-limits.h)[[8]](https://github.com/nodejs/node/blob/v26.15.1/deps/v8/src/trap-handler/trap-handler.h)[[9]](https://github.com/nodejs/node/blob/v26.15.1/deps/v8/src/objects/backing-store.cc)。每请求新建 100 个实例虽仅耗 1.6 GiB 物理 RAM，却划掉 800 GiB VAS，在 `ulimit -v` 容器下会直接抛 `RangeError`。
 - WasmGC 终结了托管语言自带第二套 GC 的体积与泄漏顽疾：Chrome 119 默认落地后，`WasmStruct` 与 `WasmArray` 直接分配在 V8 堆中由 Orinoco 统一回收，Turboshaft 可借静态名义类型消除冗余 `ref.cast` [[4]](https://github.com/nodejs/node/blob/v26.15.1/deps/v8/src/wasm/turboshaft-graph-interface.cc)[[16]](https://v8.dev/blog/wasm-gc-porting)。
 - Wasm 是 V8 沙箱攻防的前沿阵地：V8 14.6 已把 `WasmTrustedInstanceData`（含真实线性内存基址与 JumpTable）迁出 1 TiB 沙箱笼放入 `TrustedSpace`（`wasm-objects.tq:37`），并通过 PKU/W^X 保护代码页（`wasm-code-manager.cc`），但 `CVE-2024-2887`（Pwn2Own 2024 类型节超 `kV8MaxWasmTypes = 1,000,000` 混淆）与 `CVE-2024-7965`（ARM64 在野零日）证明不可信 Wasm 仍须紧跟安全补丁 [[6]](https://github.com/nodejs/node/blob/v26.15.1/deps/v8/src/wasm/wasm-objects.tq)[[7]](https://github.com/nodejs/node/blob/v26.15.1/deps/v8/src/wasm/module-decoder-impl.h)[[10]](https://github.com/nodejs/node/blob/v26.15.1/deps/v8/src/wasm/wasm-code-manager.cc)[[11]](https://chromereleases.googleblog.com/2024/03/stable-channel-update-for-desktop_26.html)[[13]](https://chromereleases.googleblog.com/2024/08/stable-channel-update-for-desktop_21.html)。
-- 实战提速铁律：Wasm 败给纯 JS 几乎全因高频小函数跨界与 UTF-8 字符串反复编解码；把数据整块放进线性内存视图粗粒度批处理，才能兑现近原生吞吐 [[18]](https://webassembly.github.io/spec/core/)[[19]](https://developer.mozilla.org/en-US/docs/WebAssembly/Reference/JavaScript_interface/Memory)。
+- 实战提速原则：Wasm 败给纯 JS 几乎全因高频小函数跨界与 UTF-8 字符串反复编解码；把数据整块放进线性内存视图粗粒度批处理，才能兑现近原生吞吐 [[18]](https://webassembly.github.io/spec/core/)[[19]](https://developer.mozilla.org/en-US/docs/WebAssembly/Reference/JavaScript_interface/Memory)。
 
 ---
 
@@ -81,7 +81,7 @@ size_t BackingStore::GetWasmReservationSize(bool has_guard_regions,
 
 ### 3.1 WasmGC：告别「在 Wasm 线性内存里再写一套 GC」
 
-传统线性内存 Wasm 对 C/C++/Rust 如鱼得水，但对 Dart（Flutter）、Kotlin、Java、OCaml 等自带垃圾回收的托管语言一直是个死结：这些语言不得不把一整套自研 GC 连同运行时一起编译进 `.wasm` 文件塞进线性内存，既让包体积暴涨数 MB，又因为自研 GC 看不见外部 JS 堆对象，JS 与 Wasm 一旦形成跨边界循环引用就会永久内存泄漏。
+传统线性内存 Wasm 对 C/C++/Rust 如鱼得水，但对 Dart（Flutter）、Kotlin、Java、OCaml 等自带垃圾回收的托管语言一直是个死结：这些语言不得不把一整套自研 GC 连同运行时一起编译进 `.wasm` 文件塞进线性内存，既让包体积显著膨胀数 MB，又因为自研 GC 看不见外部 JS 堆对象，JS 与 Wasm 一旦形成跨边界循环引用就会永久内存泄漏。
 
 Chrome 119 默认开启的 WasmGC 扩展（`WasmStruct`、`WasmArray`、`i31ref`）彻底打通了这一隔阂 [[16]](https://v8.dev/blog/wasm-gc-porting)。托管语言编译出的结构体与数组直接作为受管对象分配在 V8 堆里，由 V8 的 Orinoco 分代并发 GC（见 [JS-12](12-v8-heap-spaces-scavenger-minorms.md) / [JS-13](13-major-gc-orinoco-concurrent-marking-compaction.md)）与 JS 对象一并追踪回收；而且因为 WasmGC 具备静态名义类型系统，`turboshaft-graph-interface.cc:4841` 的 `StructNew`/`ArrayNew` 与类型分析遍可以在编译期直接消除冗余的 `ref.cast` 并激进内联虚调用 [[4]](https://github.com/nodejs/node/blob/v26.15.1/deps/v8/src/wasm/turboshaft-graph-interface.cc)[[16]](https://v8.dev/blog/wasm-gc-porting)。
 
@@ -104,7 +104,7 @@ Chrome 119 默认开启的 WasmGC 扩展（`WasmStruct`、`WasmArray`、`i31ref`
 ![V8 WebAssembly 引擎演进：从静态沙箱到 WasmGC 与 Turboshaft（2018–2026）](assets/21-wasm-liftoff-turbofan-memory-sandboxing/fig-08.svg)
 *图 21-08：2018–2026 年 V8 Wasm 从 Liftoff 提速、WasmGC 落地到安全大考与 Turboshaft 沙箱加固的演进主线。*
 
-### 4.1 【公开事故】`CVE-2024-2887`（Pwn2Own 2024）：WasmGC 类型节上限漏检引爆万能类型混淆
+### 4.1 【公开事故】`CVE-2024-2887`（Pwn2Own 2024）：WasmGC 类型节上限漏检触发类型混淆漏洞
 
 2024 年 3 月 Pwn2Own 温哥华赛场上，安全研究员 Manfred Paul 凭借 `CVE-2024-2887` 一举攻破 Chrome 与 Edge，Google 在 `123.0.6312.86` 中紧急修复 [[11]](https://chromereleases.googleblog.com/2024/03/stable-channel-update-for-desktop_26.html)[[12]](https://nvd.nist.gov/vuln/detail/CVE-2024-2887)。
 

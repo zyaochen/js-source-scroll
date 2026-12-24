@@ -37,7 +37,7 @@
 
 ## 2. 【公开事故】`vm2` `CVE-2023-37903`：为什么同 Isolate 沙箱注定被击穿
 
-长期以来，无数 Node.js 平台曾用 `vm2`（底层基于 `node:vm` `ContextifyContext` 再套一层全量 `Proxy` 膜）在主服务进程里直接执行用户上传的脚本，试图既免去启动容器的成本又保住宿主机安全。2023 年 7 月爆发的 `CVE-2023-37903`（`GHSA-g644-9gfx-q4q4`，CVSS 9.8 满分级别）与随后的项目停维公告（`patriksimek/vm2#533`）彻底宣判了这条技术路线的死刑 [[11]](https://github.com/advisories/GHSA-g644-9gfx-q4q4)[[12]](https://github.com/patriksimek/vm2/issues/533)。
+长期以来，不少 Node.js 平台曾用 `vm2`（底层基于 `node:vm` `ContextifyContext` 再套一层全量 `Proxy` 包装）在主服务进程里直接执行用户上传的脚本，试图在不启动独立容器的前提下隔离宿主环境。2023 年 7 月披露的 `CVE-2023-37903`（`GHSA-g644-9gfx-q4q4`，CVSS 9.8）及项目随后发布的停维公告（`patriksimek/vm2#533`；即便维护者后来更新公告宣称恢复维护）清楚表明：在同 Isolate 下仅依赖 JavaScript `Proxy` 拦截无法穷举运行时接口，这条路线不能替代操作系统级强隔离边界 [[11]](https://github.com/advisories/GHSA-g644-9gfx-q4q4)[[12]](https://github.com/patriksimek/vm2/issues/533)。
 
 ![vm2 沙箱逃逸原理（CVE-2023-37903）：跨 Context 原型链如何直达宿主 RCE](assets/19-isolates-contexts-worker-threads-sab/fig-03.svg)
 *图 19-03：同 Isolate 下跨 Context 逃逸的经典链条——只要拿到任一未包膜的宿主对象引用，即可经由原型链拿到宿主 `Function` 实现 RCE。*

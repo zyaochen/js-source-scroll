@@ -152,7 +152,7 @@ size_t Heap::HeapSizeToSemiSpaceRatio(uint64_t physical_memory) {
 
 假设某 Node.js SSR API 单实例每秒分配 200 MiB 短命对象（JSON 序列化、React/Vue VNode、中间件上下文），平均请求耗时 120 ms，96% 的对象在 150 ms 内随请求结束死亡，拷贝有效带宽按 4 GiB/s 加 0.30 ms 固定根扫描开销计：
 
-- 缩容 2 MiB 半空间（小容器误配）：每 10.0 ms 即填满触发一次 Scavenge（100.00 次/s）；因大量 120 ms 在途请求尚未完成，瞬时存活率高达 22%（0.44 MiB），单次停顿 0.41 ms，单核 Minor GC CPU 占 4.07%，更致命的是每秒把约 22.0 MiB/s 临时对象提前挤进老生代引爆 Major GC。
+- 缩容 2 MiB 半空间（小容器误配）：每 10.0 ms 即填满触发一次 Scavenge（100.00 次/s）；因大量 120 ms 在途请求尚未完成，瞬时存活率高达 22%（0.44 MiB），单次停顿 0.41 ms，单核 Minor GC CPU 占 4.07%，更致命的是每秒把约 22.0 MiB/s 临时对象提前挤进老生代触发 Major GC。
 - 默认 32 MiB 半空间（V8 14.6 大内存默认）：填满周期拉长至 160.0 ms（仅 6.25 次/s），此时 96% 的请求早已结束，存活率骤降至 4%（1.28 MiB），单次停顿 0.61 ms，单核 GC CPU 仅 0.38%（下降超 10 倍），老生代早晋升流量压降至 4.0 MiB/s（降低 5.5 倍）。
 - MinorMS 72 MiB 分页空间（`--minor-ms`）：回收周期延展至 360.0 ms（2.78 次/s），在 64.8 MiB（90%）即启动后台并发标记，无需 2 倍双半空间预留，主线程 STW 收尾约 0.65 ms（仅占单核 0.18% CPU），高存活页直接 256 KiB 整页零拷贝晋升。
 
@@ -166,7 +166,7 @@ size_t Heap::HeapSizeToSemiSpaceRatio(uint64_t physical_memory) {
 
 - [ ] 启动后第一时间核实容器内真实年轻代容量：调用 `v8.getHeapSpaceStatistics()` 查看 `new_space` 的 `space_size`，确认未在 512 MiB–2 GiB Pod 里被动态缩容至 1–8 MiB [[20]](https://github.com/nodejs/node/blob/v26.15.1/deps/v8/src/heap/heap.cc) [[22]](https://github.com/nodejs/node/issues/55487)。
 - [ ] 用 `node:perf_hooks` `PerformanceObserver` 采集线上 Minor GC 频次与耗时：订阅 `entryTypes: ['gc']` 区分 `NODE_PERFORMANCE_GC_MINOR`（Scavenge/MinorMS）与 `NODE_PERFORMANCE_GC_MAJOR`，将其与 HTTP P99 延迟曲线叠图对照。
-- [ ] 预发环境开启 `--trace-gc --trace-gc-nvp` 量化年轻代存活率与早晋升量：重点观察每次 `Scavenge` 前后 `new_space` 减少量与 `old_space` 增量；若单次 Scavenge 后 `old_space` 频繁暴涨，基本坐实早晋升。
+- [ ] 预发环境开启 `--trace-gc --trace-gc-nvp` 量化年轻代存活率与早晋升量：重点观察每次 `Scavenge` 前后 `new_space` 减少量与 `old_space` 增量；若单次 Scavenge 后 `old_space` 频繁攀升，基本坐实早晋升。
 - [ ] 按「1–2 个平均请求周期的短命分配量」显式设置 `--max-semi-space-size`：高分配 API/SSR 容器建议从 `32` 或 `64` 起步做压测（例如 `NODE_OPTIONS="--max-semi-space-size=64"`），确保请求级对象在被晋升前已随响应结束死亡 [[22]](https://github.com/nodejs/node/issues/55487) [[24]](https://github.com/nodejs/node/issues/42511)。
 - [ ] 核算双半空间物理内存开销，严防容器 OOMKill：Scavenger 实际消耗约 `2–3 × max_semi_space_size` 的额外内存（From + To + 缓冲）；切忌在 512 MiB 容器中盲配 `--max-semi-space-size=128` 导致直接触顶 cgroup 限额。
 - [ ] 治理跨 `await` 长耗时挂起的临时对象引用：若请求入口解析完巨型 JSON 后，跨三次远程 RPC 一直持有整棵未裁剪对象树，即便把半空间调到 64 MiB 也会反复被拷贝甚至晋升；应在第一个 `await` 前只提取必要字段并释放原始载荷。

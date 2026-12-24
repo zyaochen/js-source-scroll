@@ -60,7 +60,7 @@ class CppgcMixin : public cppgc::GarbageCollectedMixin, public MemoryRetainer {
 
 ![Unified Heap 跨界双向追踪：如何彻底消灭 JS <-> C++ 循环引用泄漏](assets/14-oilpan-cppheap-external-memory-leaks/fig-02.svg)
 
-### 1.3 Oilpan 128 KiB 内存页与三种指针铁律
+### 1.3 Oilpan 128 KiB 内存页与三种指针约束
 
 对比 V8 托管堆（256 KiB 常规页、128 KiB 大对象门槛，见 JS-12），Oilpan 在 `deps/v8/include/cppgc/internal/api-constants.h:33-36` 与 `src/heap/cppgc/heap-page.h` 中采用了更细粒度的分页几何：常规页 `kPageSize = 1 << 17 = 128 KiB`，大对象门槛 `kLargeObjectSizeThreshold = kPageSize / 2 = 64 KiB` [[6]](https://github.com/nodejs/node/blob/v26.15.1/deps/v8/include/cppgc/internal/api-constants.h) [[9]](https://github.com/nodejs/node/blob/v26.15.1/deps/v8/src/heap/cppgc/heap-page.h)。在编写 Oilpan C++ 类时有三条不容违背的指针纪律 [[2]](https://v8.dev/blog/oilpan-library) [[4]](https://github.com/nodejs/node/blob/v26.15.1/deps/v8/include/cppgc/member.h)：
 
@@ -74,7 +74,7 @@ class CppgcMixin : public cppgc::GarbageCollectedMixin, public MemoryRetainer {
 
 即便有了 Oilpan，大量 C/C++ 库（如 `zlib` 压缩上下文、图像处理库 `sharp`/`libvips`、加密库 OpenSSL、数据库驱动与大块 `ArrayBuffer` 后端）分配的仍然是标准操作系统 `malloc`/`mmap` 堆外内存，并不在 V8 `OLD_SPACE` 或 Oilpan 页内。
 
-如果一个原生插件每创建一个 64 B 的 JS 包装对象就 `malloc` 一块 2 MiB 的图像解码缓冲区，连续创建 500 个后：V8 眼中 JS 堆仅增长了 31.25 KiB，压根达不到 `HeapController` 触发 Major GC 的门槛；但操作系统眼中进程真实 RSS 已经暴涨 1,000 MiB（放大倍率高达 32,768 倍，见 `calc/14.py`），极易在 V8 还没来得及回收死包装器前就先撞上 Linux OOMKill。
+如果一个原生插件每创建一个 64 B 的 JS 包装对象就 `malloc` 一块 2 MiB 的图像解码缓冲区，连续创建 500 个后：V8 眼中 JS 堆仅增长了 31.25 KiB，压根达不到 `HeapController` 触发 Major GC 的门槛；但操作系统眼中进程真实 RSS 已经攀升 1,000 MiB（放大倍率高达 32,768 倍，见 `calc/14.py`），极易在 V8 还没来得及回收死包装器前就先撞上 Linux OOMKill。
 
 为消除这一盲区，V8 提供了外部内存压力汇报机制（`deps/v8/src/heap/heap-controller.cc:434-444`），将上报的外部字节数计入全局内存控制器（`GlobalMemoryController`），跨过软阈值即触发 `HandleExternalMemoryInterrupt()` 敦促执行 Major GC 回收失联包装器 [[12]](https://github.com/nodejs/node/blob/v26.15.1/deps/v8/src/heap/heap-controller.cc)。
 
@@ -128,7 +128,7 @@ class CppgcMixin : public cppgc::GarbageCollectedMixin, public MemoryRetainer {
 
 以下为按 V8 14.6 外部内存机制与 `#53335` 泄漏模型构造的可复算示意算例，数字为算例（完整公式见 `calc/14.py`）：
 
-- 模型 A（原生缓冲未登记 `ExternalMemoryAccounter`）：某图像处理原生扩展每创建一个 64 B 的 JS 包装对象，就在 C++ 侧 `malloc` 一块 2 MiB 解码缓冲。连续处理 500 张图后，JS 堆增量仅 `500 × 64 B = 31.25 KiB`，但进程真实原生内存暴涨 `500 × 2 MiB = 1,000 MiB`（原生与 JS 体积比高达 32,768 倍）。若扩展漏调 `ExternalMemoryAccounter::Increase`，V8 丝毫察觉不到内存吃紧，极易在未触发 GC 前就被容器 OOMKiller 强杀。
+- 模型 A（原生缓冲未登记 `ExternalMemoryAccounter`）：某图像处理原生扩展每创建一个 64 B 的 JS 包装对象，就在 C++ 侧 `malloc` 一块 2 MiB 解码缓冲。连续处理 500 张图后，JS 堆增量仅 `500 × 64 B = 31.25 KiB`，但进程真实原生内存攀升 `500 × 2 MiB = 1,000 MiB`（原生与 JS 体积比高达 32,768 倍）。若扩展漏调 `ExternalMemoryAccounter::Increase`，V8 丝毫察觉不到内存吃紧，极易在未触发 GC 前就被容器 OOMKiller 强杀。
 - 模型 B（`knownTimersById` + `AsyncLocalStorage` 上下文泄漏）：某 200 req/s 的 Web 服务每请求触发一次未清理的 `+setTimeout()`，回调捕获了含 12 KiB 数据的请求上下文与 ALS Store，则每秒净泄漏：
 
 $$
@@ -152,7 +152,7 @@ $$
 - [ ] 严控 `AsyncLocalStorage` Store 体积：Store 中仅放 `traceId`、`userId`、轻量标志位等百字节级元数据，绝不把整份 `IncomingMessage`、`ServerResponse` 或大载荷挂进 Store，降低意外被闭包或定时器捕获时的爆炸半径 [[19]](https://github.com/nodejs/node/blob/v26.15.1/lib/async_hooks.js)。
 - [ ] 业务代码显式配对清理所有定时器与外部句柄：任何自定义超时逻辑在主路径完成时立即调用 `clearTimeout(timer)`，且绝不把 Node.js `Timeout` 对象强转数字（`+timer` / `Number(timer)`） [[21]](https://github.com/nodejs/node/issues/53335)。
 - [ ] 对自研 C++ 扩展与嵌入式宿主全面迁移至 `v8::ExternalMemoryAccounter`：淘汰标为 `V8_DEPRECATE_SOON` 的 `AdjustAmountOfExternalAllocatedMemory`，在所有原生大缓冲分配/释放路径成对调用 `Increase`/`Decrease`，确保 V8 及时感知堆外压力 [[10]](https://github.com/nodejs/node/blob/v26.15.1/deps/v8/include/v8-external-memory-accounter.h) [[11]](https://github.com/nodejs/node/blob/v26.15.1/deps/v8/include/v8-isolate.h)。
-- [ ] 编写 Oilpan（`CppHeap`）托管 C++ 类严守指针铁律：内部成员统一用 `cppgc::Member<T>`，回指 JS 对象用 `v8::TracedReference<v8::Object>` 并在 `Trace()` 中逐一上报，禁止在托管类成员中嵌入 `cppgc::Persistent<T>` 制造强根环 [[2]](https://v8.dev/blog/oilpan-library) [[13]](https://github.com/nodejs/node/blob/v26.15.1/src/cppgc_helpers.h)。
+- [ ] 编写 Oilpan（`CppHeap`）托管 C++ 类严守指针约束：内部成员统一用 `cppgc::Member<T>`，回指 JS 对象用 `v8::TracedReference<v8::Object>` 并在 `Trace()` 中逐一上报，禁止在托管类成员中嵌入 `cppgc::Persistent<T>` 制造强根环 [[2]](https://v8.dev/blog/oilpan-library) [[13]](https://github.com/nodejs/node/blob/v26.15.1/src/cppgc_helpers.h)。
 - [ ] 检查所有流与 `zlib` 压缩管道的异常关闭路径：统一用 `stream.pipeline()` 或 `finished()` 确保下游出错或客户端断连时自动调用 `.destroy()`，立刻释放底层 C++ `z_stream` 与外部内存 [[17]](https://github.com/nodejs/node/blob/v26.15.1/src/node_zlib.cc)。
 - [ ] 用 `--trace-warnings` 把 `MaxListenersExceededWarning` 与未捕获 Promise 告警补全完整调用栈：默认告警只给事件名不给注册行号，加上 `--trace-warnings` 可秒级定位漏摘监听的代码位置。
 - [ ] 遇到 `rss` 独涨且 JS 快照无异常时切换到原生内存剖析器：在预发容器使用 `LD_PRELOAD=libjemalloc.so` 开启 `prof:true` 采样或用 Linux `eBPF`/`bpftrace` 追踪 `malloc`/`mmap` 未释放调用栈，同时评估 `jemalloc` 缓解 glibc arena 碎片。

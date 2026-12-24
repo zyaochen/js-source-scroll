@@ -290,7 +290,7 @@ static unsigned int slow_work_thread_threshold(void) {
 
 ## 5. DNS 解析分岔、文件偏移陷阱与公开生产事故拆解
 
-### 5.1 【公开事故】`dns.lookup` 阻塞线程池引爆 `getaddrinfo EAI_AGAIN`（`libuv/libuv#1959` & `googleapis/google-api-nodejs-client#761`）
+### 5.1 【公开事故】`dns.lookup` 阻塞线程池引发 `getaddrinfo EAI_AGAIN`（`libuv/libuv#1959` & `googleapis/google-api-nodejs-client#761`）
 
 在 Node.js 生态里，`http.request`、`https.request`、`net.connect` 以及原生 `fetch`（底层由 Undici 驱动）在建立 TCP 连接前解析主机名时，默认调用的都是 `lib/dns.js` 暴露的 `dns.lookup()`，即经由 `deps/uv/src/unix/getaddrinfo.c:211-215` 向全局线程池提交 `UV__WORK_SLOW_IO` 执行阻塞式 `getaddrinfo(3)` [[5]](https://github.com/nodejs/node/blob/v26.15.1/deps/uv/src/unix/getaddrinfo.c)[[12]](https://github.com/nodejs/node/blob/v26.15.1/lib/dns.js)。
 
@@ -310,13 +310,13 @@ static unsigned int slow_work_thread_threshold(void) {
 
 1. 忽略操作系统解析配置：`dns.resolve*` 不读 `/etc/hosts`，不走 `/etc/nsswitch.conf`，不经过 mDNS / systemd-resolved 本地缓存，也不受操作系统级主机名映射影响。本机联调、Sidecar 本地别名或私有宿主机 `/etc/hosts` 映射会全部失效。
 2. Kubernetes 短域名与 `search` 域语义差异：容器里常见的 `/etc/resolv.conf` 配置了 `search default.svc.cluster.local svc.cluster.local cluster.local` 与 `ndots:5`；直接拿短名调 `dns.resolve4('redis')` 若不按 `search` 列表手工补全 FQDN，会直接报 `ENOTFOUND`。
-3. 缺少 TTL 复用同样会打爆 CoreDNS：即使绕过了 Node.js 线程池，如果每条短连接依然实时查 DNS，压力只是从本机线程池转移到了集群 CoreDNS 节点，引发全集群 DNS 抖动。
+3. 缺少 TTL 复用同样会压垮 CoreDNS：即使绕过了 Node.js 线程池，如果每条短连接依然实时查 DNS，压力只是从本机线程池转移到了集群 CoreDNS 节点，引发全集群 DNS 抖动。
 
 因此，生产级网关与 RPC 客户端的标准治理组合拳应分三层落地：第一层强制开启 HTTP/1.1 Keep-Alive（Node.js 19+ 全局默认开启，但旧代码自建 `new http.Agent()` 若显式传 `keepAlive: false` 会破坏复用）或升级 HTTP/2 多路复用，把每个外呼请求的 DNS 查询频率压低 2–3 个数量级；第二层在 `http.Agent` 或 Undici `Agent` 的 `connect.lookup` 钩子里接入尊重 DNS TTL（并设合理 `maxTtl` 与短阴性缓存）的内存缓存层，既保留 `dns.lookup` 对 `/etc/hosts` 与容器 `nsswitch` 的完整兼容，又把热域名的线程池调用降到每 TTL 仅 1 次；第三层在启动环境里将 `UV_THREADPOOL_SIZE` 调到与实例规格匹配的区间（常见 16–32，I/O 密集型网关可评估到 64），留足突发冷域名解析与 `fs`/`crypto` 并发余量；只有对明确解析公网 FQDN 的爬虫、探测或邮件投递服务，才直接走 `dns.resolve4/6`（c-ares）。
 
 ### 5.3 【公开事故】`nodejs/node#55113`：盲目开启 `UV_USE_IO_URING=1` 导致写流文件偏移量错位（2024）
 
-另一类真实线上踩坑来自「为了彻底告别 `fs` 线程池排队，直接在生产镜像里打开 `UV_USE_IO_URING=1`」。2024 年 9 月社区提交的 `nodejs/node#55113` 报告了一个极隐蔽的语义破坏缺陷 [[18]](https://github.com/nodejs/node/issues/55113)：当进程开启 `UV_USE_IO_URING=1` 并通过 `fs.createWriteStream` 执行流式写入时，底层走 `io_uring` 路径未能按 POSIX 文件描述符语义更新文件句柄的当前位置指针（position），导致后续依赖当前偏移量的读写或截断出现静默数据错位与覆盖。
+另一类真实线上踩坑来自「为了消除 `fs` 线程池排队，直接在生产镜像里打开 `UV_USE_IO_URING=1`」。2024 年 9 月社区提交的 `nodejs/node#55113` 报告了一个极隐蔽的语义破坏缺陷 [[18]](https://github.com/nodejs/node/issues/55113)：当进程开启 `UV_USE_IO_URING=1` 并通过 `fs.createWriteStream` 执行流式写入时，底层走 `io_uring` 路径未能按 POSIX 文件描述符语义更新文件句柄的当前位置指针（position），导致后续依赖当前偏移量的读写或截断出现静默数据错位与覆盖。
 
 结合前文的 `CVE-2024-22017` 与 `nodejs/node#52156` 决议 [[13]](https://nodejs.org/en/blog/vulnerability/february-2024-security-releases)[[14]](https://github.com/nodejs/node/issues/52156)[[18]](https://github.com/nodejs/node/issues/55113)，给生产环境的结论非常干脆：在 Node.js v26.15.1 / libuv 1.52.1 上，保持默认配置——享受 64 位 Linux 默认开启的 `io_uring` `epoll_ctl` 批处理，同时保持 `UV_USE_IO_URING` 关闭，不把未经全量回归验证的 SQPOLL 文件路径推上核心交易链路。
 

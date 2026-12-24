@@ -1,6 +1,6 @@
 # JS-11｜四级 JIT 编译器、去优化与沙箱｜V8 Sandbox 内存安全隔离：外部指针表、CodePointerTable 与 JIT 漏洞防御
 
-> **一句话**：既然百万行级的动态 JIT 编译器不可能彻底消灭逻辑缺陷，V8 Sandbox 就干脆假设攻击者已经拿到了「堆内任意并发读写」原语——通过 1 TiB 虚拟地址隔离区配前后各 36 GiB 保护页、五大沙箱外句柄表（`ExternalPointerTable` / `CppHeapPointerTable` / `TrustedPointerTable` / `CodePointerTable` / `JSDispatchTable`）与 `TrustedSpace`，以实测 ≤1% 的纯软件开销将所有原生 C++ 指针和机器码入口彻底清出沙箱。
+> **一句话**：既然百万行级的动态 JIT 编译器不可能根除逻辑缺陷，V8 Sandbox 就干脆假设攻击者已经拿到了「堆内任意并发读写」原语——通过 1 TiB 虚拟地址隔离区配前后各 36 GiB 保护页、五大沙箱外句柄表（`ExternalPointerTable` / `CppHeapPointerTable` / `TrustedPointerTable` / `CodePointerTable` / `JSDispatchTable`）与 `TrustedSpace`，以实测 ≤1% 的纯软件开销将所有原生 C++ 指针和机器码入口彻底清出沙箱。
 >
 > 🎯 **这篇解决什么问题**：理解为什么单纯修补单个 JIT 漏洞永远赶不上新漏洞涌现，从而看懂 V8 Sandbox 的「假定堆已失守」威胁模型；吃透 1 TiB 沙箱地址空间、32 GiB `BoundedSize` 封顶、移位免边界检查索引与 7 位 `TypeTag` 位打包机制；看清 `JSDispatchTable`（Leaptiering）与硬件 PKU 如何构建前向控制流完整性（CFI）；并明确 Node.js `v26.15.1` 默认关闭 `v8_enable_sandbox` 的工程现实与服务端隔离底线。
 >
@@ -161,7 +161,7 @@ V8 14.6 对此的根治方案是开辟独立于 1 TiB 沙箱之外的托管堆�
 随着静态裸指针被基本清空，2025 年起 V8 Sandbox 的主战场全面转向「并发线程竞态（In-Sandbox TOCTOU）」——2025 年 8 月 12 日 Chrome 稳定版修复的高危漏洞 `CVE-2025-8880`（`Race in V8`，由安全研究员 Seunghyun Lee `@0x10n` 于 2025-07-23 报告）便是代表案例，同类威胁模型讨论亦贯穿 `CVE-2025-4609` 等报告 [[24]](https://chromereleases.googleblog.com/2025/08/stable-channel-update-for-desktop_12.html) [[25]](https://nvd.nist.gov/vuln/detail/CVE-2025-8880) [[26]](https://nvd.nist.gov/vuln/detail/CVE-2025-4609)。
 
 - 根因模式：按照 V8 Sandbox 威胁模型，攻击者可以一边在主线程触发 C++ 内建函数，一边在另一个 Worker 线程里以死循环并发疯狂覆写沙箱内共享对象的长度、标志或偏移字段。如果 C++ 运行时在第一次读取该字段校验通过（Time-of-Check）后，使用前（Time-of-Use）又第二次从沙箱堆内存重新读取了该字段，就可能读到已被并发篡改的非法值，进而越界写入沙箱外缓冲区 [[3]](https://github.com/nodejs/node/blob/v26.15.1/deps/v8/src/sandbox/README.md) [[25]](https://nvd.nist.gov/vuln/detail/CVE-2025-8880)。
-- 工程铁律：所有跨越沙箱边界读取字段的 C++ 代码，必须先把沙箱内字段一次性原子读入本地栈/寄存器变量，仅针对这份沙箱外私有副本做校验（`SBXCHECK`）与后续内存操作，绝不允许二次回读不可信沙箱内存。
+- 核心工程约束：所有跨越沙箱边界读取字段的 C++ 代码，必须先把沙箱内字段一次性原子读入本地栈/寄存器变量，仅针对这份沙箱外私有副本做校验（`SBXCHECK`）与后续内存操作，绝不允许二次回读不可信沙箱内存。
 
 ![CVE-2023-2033 逃逸链与 CVE-2025-8880 并发 TOCTOU 破壁模型](assets/11-v8-sandbox-pointer-tables-memory-safety/fig-07.svg)
 

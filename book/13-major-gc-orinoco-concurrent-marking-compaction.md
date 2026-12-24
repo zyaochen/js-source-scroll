@@ -2,7 +2,7 @@
 
 > **一句话**：V8 14.6 老生代 Major GC 依托 Orinoco 全并发/并行引擎——最多 7 条后台线程执行并发三色标记（配合 Dijkstra 写屏障与松弛原子写将主线程标记耗时削减 60%–70%），结合 `OLD_TO_NEW`/`OLD_TO_OLD` 记忆集并行疏散碎片页与后台并发清扫；当老生代逼近上限 95% 且 Mutator 利用率跌破 40% 连续 4 次时主动熔断抛出 `Ineffective mark-compacts near heap limit`，而 Node.js `v26.15.1` 原生引入 `--max-old-space-size-percentage` 读取 cgroup 限额，从源头避免老生代与堆外内存共争导致 Linux OOMKiller 静默击杀。
 >
-> 🎯 **这篇解决什么问题**：吃透并发三色标记如何在 JS 线程持续改写指针的同时绝不漏标活对象；看清 `RememberedSet` 槽位表如何避免每次 GC 扫描数 GiB 完整老生代；拆解 `HeapController` 动态扩容因子（1.1x–4.0x、目标 97% MU）与「连续 4 次低效 Mark-Compact」熔断逻辑；掌握 Kubernetes 容器下 `--max-old-space-size-percentage`（Node.js v26 原生 cgroup 感知）如何设定安全水位，彻底告别静默 Exit 137。
+> 🎯 **这篇解决什么问题**：吃透并发三色标记如何在 JS 线程持续改写指针的同时绝不漏标活对象；看清 `RememberedSet` 槽位表如何避免每次 GC 扫描数 GiB 完整老生代；拆解 `HeapController` 动态扩容因子（1.1x–4.0x、目标 97% MU）与「连续 4 次低效 Mark-Compact」熔断逻辑；掌握 Kubernetes 容器下 `--max-old-space-size-percentage`（Node.js v26 原生 cgroup 感知）如何设定安全水位，消除静默 Exit 137。
 >
 > 源码基线：Node.js `v26.15.1` LTS（commit `941629326e`，内置 V8 `14.6.202.34`）。文中动态扩容因子、4 GiB 容器 100% 对比 70% 水位与并发标记降幅算例均可通过配套脚本 `calc/13.py` 复算。
 
@@ -200,7 +200,7 @@ Node.js 仓库的长期高频议题 `nodejs/node#24225` 与 `#37150` 勾勒出�
 
 - [JS-12｜V8 堆分区布局、新生代 Scavenger（Cheney）与 MinorMS 并发标记清除](./12-v8-heap-spaces-scavenger-minorms.md)：理解小容器半空间缩容引发的早晋升如何把短命垃圾源源不断灌入本文的老生代。
 - [JS-14｜Oilpan（CppHeap）跨 JS/C++ 统一回收与 Node.js 内存泄漏根因图谱](./14-oilpan-cppheap-external-memory-leaks.md)：继续追踪未计入 `OLD_SPACE` 的 C++ 宿主对象与外部内存压力如何与 V8 Orinoco 联动，以及 Node.js 高发泄漏模式。
-- [JS-22｜Heap Snapshot、Sampling Profiler、eBPF/perf 混合火焰图与生产排障闭环](./22-heap-snapshots-cpu-profiler-ebpf-diagnostics.md)：掌握在不打爆线上内存的前提下，用 Sampling Heap Profiler 与 `process.report` 定位泄漏根因。
+- [JS-22｜Heap Snapshot、Sampling Profiler、eBPF/perf 混合火焰图与生产排障闭环](./22-heap-snapshots-cpu-profiler-ebpf-diagnostics.md)：掌握在不触发线上内存 OOM 的前提下，用 Sampling Heap Profiler 与 `process.report` 定位泄漏根因。
 - [Java 源码长卷 · JVM-11 ZGC 染色指针与读屏障并发整理](https://zyaochen.github.io/java-source-scroll/11-zgc-colored-pointers-load-barriers/)：横向对照 V8 Orinoco（Dijkstra 写屏障 + 并行 STW 疏散）与 HotSpot ZGC（读屏障 + 全并发重定位）的工程取舍。
 
 ## 参考文献

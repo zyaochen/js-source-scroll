@@ -165,7 +165,7 @@ JavaScript 表面上只有一种双精度浮点数 `Number`（与 `BigInt`），
 
 ![Typer 值域推导与 SimplifiedLowering 越界检查消除路径](assets/09-turbofan-turboshaft-sea-of-nodes-cfg/fig-05.svg)
 
-### 3.3 安全铁律：为什么 1 位区间误差就能转化为任意堆读写
+### 3.3 核心安全约束：为什么 1 位区间误差就能转化为任意堆读写
 
 越界检查消除建立在一条不可违背的数学契约之上：编译器推导的静态类型集合，必须始终是运行期真实可能取值的超集（Sound Over-approximation）。
 
