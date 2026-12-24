@@ -384,7 +384,6 @@ if (receiver_map->IsJSArgumentsObjectMap() &&
 ## 延伸阅读
 
 - **本卷上下游**：上一篇 [JS-02｜Hidden Class（Map）与快慢属性退化](./02-hidden-classes-maps-descriptor-arrays.md) 拆解了 `Map` 布局与命名属性；下一篇 [JS-04｜V8 字符串五种形态与 Map/Set 确定性哈希](./04-strings-cons-sliced-map-set-ordered-hash.md) 剖析字符串切片泄漏与有序哈希表；后续 [JS-11｜V8 Sandbox 内存安全隔离](./11-v8-sandbox-pointer-tables-memory-safety.md)、[JS-14｜Oilpan 与 ExternalMemory 泄漏治理](./14-oilpan-cppheap-external-memory-leaks.md) 与 [JS-17｜Node.js Buffer 8 KiB 池与 Streams 背压](./17-nodejs-buffer-streams-backpressure-undici.md) 进一步衔接沙箱指针表、堆外内存压力与 `Buffer` 池化。
-- **兄弟书对照**：单态切片与扩容对照 [《Go 源码长卷》](https://zyaochen.github.io/go-source-scroll/) 与 [《Rust 源码长卷》](https://zyaochen.github.io/rust-source-scroll/)；全指针列表与 NaN-boxing 混合表对照 [《Python 源码长卷》](https://zyaochen.github.io/python-source-scroll/) 与 [《LuaJIT 源码长卷》](https://zyaochen.github.io/luajit-source-scroll/)；虚页预留与 RSS 治理见 [《SRE-Runtime》](https://zyaochen.github.io/sre-runtime/) 与 [《SRE-System》](https://zyaochen.github.io/sre-system/)。
 
 ---
 

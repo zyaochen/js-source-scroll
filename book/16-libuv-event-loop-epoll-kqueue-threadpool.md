@@ -358,6 +358,7 @@ static unsigned int slow_work_thread_threshold(void) {
 - [JS-22｜V8 Heap Snapshot、Sampling Profiler、Diagnostics Channel 与 eBPF/perf 生产排障](./22-heap-snapshots-cpu-profiler-ebpf-diagnostics.md) — 展开 `diagnostics_channel` 分段耗时追踪与生产火焰图实战。
 
 ---
+
 ## 参考文献
 
 [1] Node.js / libuv Contributors. deps/uv/src/unix/core.c (Node.js v26.15.1 / libuv 1.52.1, uv_run loop phases & 8-round pending guard) (2026) [https://github.com/nodejs/node/blob/v26.15.1/deps/uv/src/unix/core.c](https://github.com/nodejs/node/blob/v26.15.1/deps/uv/src/unix/core.c)

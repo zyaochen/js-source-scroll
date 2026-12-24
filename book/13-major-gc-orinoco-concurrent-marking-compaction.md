@@ -201,7 +201,6 @@ Node.js 仓库的长期高频议题 `nodejs/node#24225` 与 `#37150` 勾勒出�
 - [JS-12｜V8 堆分区布局、新生代 Scavenger（Cheney）与 MinorMS 并发标记清除](./12-v8-heap-spaces-scavenger-minorms.md)：理解小容器半空间缩容引发的早晋升如何把短命垃圾源源不断灌入本文的老生代。
 - [JS-14｜Oilpan（CppHeap）跨 JS/C++ 统一回收与 Node.js 内存泄漏根因图谱](./14-oilpan-cppheap-external-memory-leaks.md)：继续追踪未计入 `OLD_SPACE` 的 C++ 宿主对象与外部内存压力如何与 V8 Orinoco 联动，以及 Node.js 高发泄漏模式。
 - [JS-22｜Heap Snapshot、Sampling Profiler、eBPF/perf 混合火焰图与生产排障闭环](./22-heap-snapshots-cpu-profiler-ebpf-diagnostics.md)：掌握在不触发线上内存 OOM 的前提下，用 Sampling Heap Profiler 与 `process.report` 定位泄漏根因。
-- [Java 源码长卷 · JVM-11 ZGC 染色指针与读屏障并发整理](https://zyaochen.github.io/java-source-scroll/11-zgc-colored-pointers-load-barriers/)：横向对照 V8 Orinoco（Dijkstra 写屏障 + 并行 STW 疏散）与 HotSpot ZGC（读屏障 + 全并发重定位）的工程取舍。
 
 ## 参考文献
 

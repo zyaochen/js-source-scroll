@@ -444,7 +444,6 @@ void FeedbackVector::AddToVectorsForProfilingTools(
 - 上层基线与中层编译器如何直接消费 `BytecodeArray` 与 `FeedbackVector`：[JS-08｜Sparkplug 无 IR 基线编译与 Maglev 中层 SSA 编译器](./08-sparkplug-baseline-maglev-midtier-jit.md)
 - 推测失效后如何按 `BytecodeArray` 偏移还原解释器栈帧：[JS-10｜推测性优化与 Deoptimization（Eager/Lazy）、OSR 与逆优化风暴治理](./10-deoptimization-osr-bailouts-speculation.md)
 - `BytecodeArray` 为何继承 `ExposedTrustedObject` 并迁出沙箱：[JS-11｜V8 Sandbox 内存安全隔离：外部指针表、CodePointerTable 与 JIT 漏洞防御](./11-v8-sandbox-pointer-tables-memory-safety.md)
-- 跨语言对照——栈式字节码与自适应特化：[《Python 源码长卷》](https://zyaochen.github.io/python-source-scroll/)；定长 32 位寄存器字节码：[《LuaJIT 源码长卷》](https://zyaochen.github.io/luajit-source-scroll/)；HotSpot 模板解释器：[《Java 源码长卷》](https://zyaochen.github.io/java-source-scroll/)
 
 ---
 

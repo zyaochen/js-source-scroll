@@ -182,7 +182,6 @@ size_t Heap::HeapSizeToSemiSpaceRatio(uint64_t physical_memory) {
 - [JS-11｜V8 Sandbox 内存安全隔离：外部指针表、CodePointerTable 与 JIT 漏洞防御](./11-v8-sandbox-pointer-tables-memory-safety.md)：对照本文 13 分区中的 4 个 `TRUSTED_*` 空间如何驻留在 1 TiB 沙箱之外保护字节码与代码元数据。
 - [JS-13｜Orinoco 并发三色标记、Remembered Set、老生代压缩与容器 OOM 治理](./13-major-gc-orinoco-concurrent-marking-compaction.md)：接续追踪早晋升进入 `OLD_SPACE` 的对象如何经由并发三色标记、写屏障与疏散压缩完成 Major GC，以及为何会撞上 `Ineffective mark-compacts near heap limit`。
 - [JS-14｜Oilpan（CppHeap）跨 JS/C++ 统一回收与 Node.js 内存泄漏根因图谱](./14-oilpan-cppheap-external-memory-leaks.md)：理解 `--cppgc-young-generation` 为何强制联动 `--minor-ms`，以及宿主外部内存如何触发 GC 压力。
-- [Java 源码长卷 · JVM-10 G1 GC 分区并发标记与混合回收](https://zyaochen.github.io/java-source-scroll/10-g1-gc-regions-concurrent-marking/)：横向对照 V8 256 KiB 页与 HotSpot G1 Region 的分区回收理念。
 
 ## 参考文献
 

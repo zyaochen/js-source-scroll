@@ -394,7 +394,6 @@ if (IsNull(*prototype, isolate)) {
 ## 延伸阅读
 
 - **本卷上下游**：上一篇 [JS-01｜Tagged Pointer、Smi 编码、HeapNumber 与 4 GiB 指针压缩](./01-tagged-pointers-smi-pointer-compression.md) 拆解了 `kTaggedSize`、`Smi` 位编码与 `HeapNumber` 盒装底座；下一篇 [JS-03｜Elements Kinds 格退化、稀疏数组、TypedArray 与 ArrayBuffer 堆外内存](./03-elements-kinds-arrays-typedarrays.md) 将沿着 `JSObject.elements` 拆解整数索引元素的 22+ 种单向格；后续 [JS-07｜Inline Cache（IC）状态机](./07-inline-caches-ic-polymorphic-megamorphic.md) 与 [JS-10｜推测性优化与 Deoptimization](./10-deoptimization-osr-bailouts-speculation.md) 将衔接单态/多态/超态 IC 与 `DependentCode` 去优化机制。
-- **兄弟书横向对照**：静态编译期结构体布局可对照 [《Rust 源码长卷》](https://zyaochen.github.io/rust-source-scroll/) 与 [《Go 源码长卷》](https://zyaochen.github.io/go-source-scroll/)；另一大动态语言的 Key-Sharing Dict 与属性缓存可对照 [《Python 源码长卷》](https://zyaochen.github.io/python-source-scroll/)；内存分页与运行时排障可延伸阅读 [《SRE-Runtime》](https://zyaochen.github.io/sre-runtime/) 与 [《SRE-System》](https://zyaochen.github.io/sre-system/)。
 
 ---
 

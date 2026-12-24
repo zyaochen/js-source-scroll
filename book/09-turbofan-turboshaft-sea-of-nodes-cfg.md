@@ -275,8 +275,6 @@ $$
 - [JS-08｜Sparkplug 无 IR 基线编译与 Maglev 中层 SSA 编译器](./08-sparkplug-baseline-maglev-midtier-jit.md)：前序分层如何收集 `FeedbackVector` 并将函数送入 TurboFan/Turboshaft，以及 Maglev CFG 图如何借 `--turbolev` 承接前端。
 - [JS-10｜推测性优化与 Deoptimization（Eager/Lazy）、OSR 与逆优化风暴治理](./10-deoptimization-osr-bailouts-speculation.md)：接续追踪本文 `ObjectState` 元数据如何在 Eager/Lazy Deopt 时按需物化回 Ignition 解释器栈帧。
 - [JS-11｜V8 Sandbox 内存安全隔离：外部指针表、CodePointerTable 与 JIT 漏洞防御](./11-v8-sandbox-pointer-tables-memory-safety.md)：当 `Typer` 或 `LoadElimination` 出现类型混淆时，V8 Sandbox 如何将堆内破坏锁死在沙箱内部。
-- [Java 源码长卷 · JVM-07 C2 Sea-of-Nodes IR、内联决策、逃逸分析与标量替换](https://zyaochen.github.io/java-source-scroll/07-c2-sea-of-nodes-escape-analysis/)：横向对照 HotSpot C2（静态类型字节码下继续坚守 Sea-of-Nodes）与 V8（动态 JS 语境下离开 Sea-of-Nodes）的架构分野。
-- [LuaJIT 源码长卷 · LJT-09 线性双向 SSA IR、FOLD/CSE/DCE、循环剥离与 LICM 优化](https://zyaochen.github.io/luajit-source-scroll/09-ssa-ir-opt-fold-cse-loop/)：对照另一种极致紧凑的 8 B 线性数组 IR（Trace JIT）设计哲学。
 
 ## 参考文献
 

@@ -405,7 +405,6 @@ function rotateSnapshot(payload) { // 2.00 MiB = 2,097,152 B
 ## 延伸阅读
 
 - **本卷上下游**：前文 [JS-04｜V8 字符串五种形态（Cons/Sliced/Thin）、内化表与 Map/Set 确定性哈希](./04-strings-cons-sliced-map-set-ordered-hash.md) 剖析了扫描器内化标识符依赖的 `StringTable` 与字符串底层形态；下一篇 [JS-06｜Ignition 累加器寄存器字节码、字节码处理器与 FeedbackVector 收集](./06-ignition-register-bytecode-interpreter.md) 将承接 AST 与 `Scope` 分配产物，拆解 `BytecodeGenerator` 如何生成 `CreateFunctionContext` / `LdaContextSlot` 字节码；后续 [JS-14｜Oilpan（CppHeap）跨 C++/JS 统一追踪、ExternalMemory 与闭包/定时泄漏治理](./14-oilpan-cppheap-external-memory-leaks.md) 与 [JS-18｜CJS 与 ESM 双模块系统、`require(esm)` 同步互操作、编译缓存与 Startup Snapshot](./18-modules-cjs-esm-require-esm-snapshots.md) 将继续深挖编译缓存持久化与全栈泄漏排查体系。
-- **兄弟书横向对照**：不同运行时在解析架构与闭包逃逸上的取舍，可横向对照 [《Python 源码长卷》](https://zyaochen.github.io/python-source-scroll/)（CPython 3.15 PEG 解析器与按单变量独立分配的 `PyCellObject` 单元格闭包，避免单作用域共享大 Context 但增加单元格间接寻址）、[《Go 源码长卷》](https://zyaochen.github.io/go-source-scroll/)（编译器逃逸分析为每个闭包构造最小捕获集 `funcval`，不连坐兄弟变量）、[《LuaJIT 源码长卷》](https://zyaochen.github.io/luajit-source-scroll/)（Open/Closed `GCupval` 链表与栈槽关闭协议）以及 [《Rust 源码长卷》](https://zyaochen.github.io/rust-source-scroll/)（按字段精确捕获的 `Fn`/`FnMut`/`FnOnce` 零成本结构体与借用检查）。
 
 ---
 

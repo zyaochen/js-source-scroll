@@ -19,17 +19,6 @@ JavaScript 运行时在过去十八年里完成了从浏览器脚本解释器到
 
 全书规模：22 篇正文 + 1 篇总览索引、199 张手绘 SVG（每篇 9 张 + 本篇总览 1 张）、66 起公开事故、22 份纯标准库可复算 Python 算例脚本、558 条一手引用。
 
-与兄弟书的分工（按需跳转，不重复展开）：
-
-- [Go 源码长卷](https://zyaochen.github.io/go-source-scroll/)：Go 1.26.1 GMP 调度器、Green Tea GC 与运行时源码长卷。
-- [Rust 源码长卷](https://zyaochen.github.io/rust-source-scroll/)：Rust 1.91.1 所有权、借用检查、async/Pin 与并发内存序源码长卷。
-- [Python 源码长卷](https://zyaochen.github.io/python-source-scroll/)：CPython 3.15.3 对象模型、PEP 659/703 无 GIL 与 mimalloc 源码长卷。
-- [Erlang 源码长卷](https://zyaochen.github.io/erlang-source-scroll/)：BEAM/ERTS 与 OTP 29.2 软实时 Actor 虚拟机源码长卷。
-- [Java 源码长卷](https://zyaochen.github.io/java-source-scroll/)：OpenJDK 27 紧凑对象头、分层 JIT、虚拟线程与分代 ZGC 源码长卷。
-- [LuaJIT 源码长卷](https://zyaochen.github.io/luajit-source-scroll/)：LuaJIT 2.1 NaN 装箱、Trace JIT、FFI 与 OpenResty 网关源码长卷。
-- [SRE-Runtime](https://zyaochen.github.io/sre-runtime/)：多语言线上进程运行时治理与排障清单。
-- [SRE-System](https://zyaochen.github.io/sre-system/)：操作系统、CPU 缓存、虚拟内存与网络层性能排障。
-
 ## 阅读路线（三种入口）
 
 1. 想搞清 V8 对象如何排布、隐藏类与内联缓存如何加速、四级 JIT 与去优化如何博弈：按顺序读 [JS-01](./01-tagged-pointers-smi-pointer-compression.md) → [JS-02](./02-hidden-classes-maps-descriptor-arrays.md) → [JS-03](./03-elements-kinds-arrays-typedarrays.md) → [JS-04](./04-strings-cons-sliced-map-set-ordered-hash.md) → [JS-05](./05-scanner-parser-preparser-scopes-closures.md) → [JS-06](./06-ignition-register-bytecode-interpreter.md) → [JS-07](./07-inline-caches-ic-polymorphic-megamorphic.md) → [JS-08](./08-sparkplug-baseline-maglev-midtier-jit.md) → [JS-09](./09-turbofan-turboshaft-sea-of-nodes-cfg.md) → [JS-10](./10-deoptimization-osr-bailouts-speculation.md) → [JS-11](./11-v8-sandbox-pointer-tables-memory-safety.md)。

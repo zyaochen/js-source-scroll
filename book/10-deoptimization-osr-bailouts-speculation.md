@@ -213,7 +213,6 @@ $$
 - [JS-08｜Sparkplug 无 IR 基线编译与 Maglev 中层 SSA 编译器](./08-sparkplug-baseline-maglev-midtier-jit.md)：前序分层如何调度预算，以及 Maglev 与 TurboFan 各自承担的编译定位。
 - [JS-09｜TurboFan 到 Turboshaft：从 Sea-of-Nodes 转向 CFG IR、逃逸分析与范围推导](./09-turbofan-turboshaft-sea-of-nodes-cfg.md)：深入理解本文按需物化所依赖的 `VirtualObject`、`ObjectState` 与 `Typer` 区间契约。
 - [JS-11｜V8 Sandbox 内存安全隔离：外部指针表、CodePointerTable 与 JIT 漏洞防御](./11-v8-sandbox-pointer-tables-memory-safety.md)：接续追踪当 `CVE-2026-6307` 这类 JIT/Deopt 类型混淆发生时，V8 Sandbox 如何尝试遏制越界原语演化为原生代码执行。
-- [Java 源码长卷 · JVM-06 分层编译（C1/C2）、方法内联、OSR 与逆优化（Deoptimization）](https://zyaochen.github.io/java-source-scroll/06-tiered-compilation-osr-deopt/)：横向对照 HotSpot Uncommon Trap 与 V8 4 B Exit Stub / `DependentCode` 的设计异同。
 
 ## 参考文献
 

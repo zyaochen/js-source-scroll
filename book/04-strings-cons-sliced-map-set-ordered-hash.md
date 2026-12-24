@@ -390,7 +390,6 @@ Anders Hejlsberg 在修复 PR `#55851` 中确认根因：`react-fontawesome` 超
 ## 延伸阅读
 
 - **本卷上下游**：前文 [JS-01｜Tagged Pointer、Smi 编码、HeapNumber 与 4 GiB 指针压缩](./01-tagged-pointers-smi-pointer-compression.md) 拆解了 `kTaggedSize` 与 `Smi` 底座；[JS-02｜Hidden Class（Map）、DescriptorArray、过渡树与快慢属性退化](./02-hidden-classes-maps-descriptor-arrays.md) 与 [JS-03｜Elements Kinds 格退化、稀疏数组、TypedArray 与 ArrayBuffer 堆外内存](./03-elements-kinds-arrays-typedarrays.md) 分别剖析了对象命名属性与数组元素的存储格；下一篇 [JS-05｜扫描器、懒解析（PreParser）、词法作用域与 Context 闭包逃逸](./05-scanner-parser-preparser-scopes-closures.md) 将沿着源码词法扫描如何向 `StringTable` 批量内化标识符展开；后续 [JS-13｜老生代 Orinoco：并发三色标记、写屏障、增量整理与老生代 OOM 边界](./13-major-gc-orinoco-concurrent-marking-compaction.md) 与 [JS-22｜V8 Heap Snapshot、Sampling Profiler、Diagnostics Channel 与 eBPF/perf 生产排障](./22-heap-snapshots-cpu-profiler-ebpf-diagnostics.md) 将深入 GC 短路、Ephemeron 标记与堆快照保留树排障。
-- **兄弟书横向对照**：其他运行时对字符串切片、紧凑编码与有序哈希表的工程取舍，可横向对照 [《Python 源码长卷》](https://zyaochen.github.io/python-source-scroll/)（PEP 393 紧凑 Unicode 串与插入序紧凑 `dict`）、[《Java 源码长卷》](https://zyaochen.github.io/java-source-scroll/)（JDK 9 Compact Strings 与 JDK 7u6 取消 `String.substring` 共享数组的历史决策）、[《Go 源码长卷》](https://zyaochen.github.io/go-source-scroll/)（`string` 切片共享底层数组与 `SwissTable` 演进）以及 [《Rust 源码长卷》](https://zyaochen.github.io/rust-source-scroll/)（UTF-8 切片借用生命周期静态防泄漏与 `hashbrown`）。
 
 ---
 
