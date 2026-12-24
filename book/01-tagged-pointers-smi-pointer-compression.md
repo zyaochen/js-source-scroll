@@ -490,7 +490,6 @@ size_t Heap::AllocatorLimitOnMaxOldGenerationSize(uint64_t physical_memory) {
 ## 延伸阅读
 
 - **本书后续联动**：弄清单个 Tagged 值编码后，多个属性如何共享结构描述并在内存中免去哈希表查找，见 [JS-02｜值表示、对象模型与内存布局｜Hidden Class（Map）、DescriptorArray、过渡树与快慢属性退化](./02-hidden-classes-maps-descriptor-arrays.md)；`PACKED_SMI`、`FixedDoubleArray` 与堆外 `ArrayBuffer` 详见 [JS-03｜值表示、对象模型与内存布局｜Elements Kinds 格退化、稀疏数组、TypedArray 与 ArrayBuffer 堆外内存](./03-elements-kinds-arrays-typedarrays.md)；V8 Sandbox 1 TiB 虚拟沙箱与外部指针表的安全防御详见 [JS-11｜四级 JIT 编译器、去优化与沙箱｜V8 Sandbox 内存安全隔离：外部指针表、CodePointerTable 与 JIT 漏洞防御](./11-v8-sandbox-pointer-tables-memory-safety.md)。
-- **跨语言运行时对照**：横向比较不同虚拟机如何解「动态值表示与 64 位指针压缩」命题，可对照《LuaJIT 源码长卷》（[https://zyaochen.github.io/luajit-source-scroll/](https://zyaochen.github.io/luajit-source-scroll/)）的 `TValue` NaN-Boxing、《Python 源码长卷》（[https://zyaochen.github.io/python-source-scroll/](https://zyaochen.github.io/python-source-scroll/)）的 `PyObject` 装箱、《Java 源码长卷》（[https://zyaochen.github.io/java-source-scroll/](https://zyaochen.github.io/java-source-scroll/)）的 HotSpot Compressed OOPs（靠 8 B 对齐左移 3 位将压缩堆扩至 32 GiB，与 V8 按字节偏移停在 4 GiB 形成鲜明对照），以及《Go 源码长卷》（[https://zyaochen.github.io/go-source-scroll/](https://zyaochen.github.io/go-source-scroll/)）与《Rust 源码长卷》（[https://zyaochen.github.io/rust-source-scroll/](https://zyaochen.github.io/rust-source-scroll/)）的零成本值类型布局。
 
 ---
 

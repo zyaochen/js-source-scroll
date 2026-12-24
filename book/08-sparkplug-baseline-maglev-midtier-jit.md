@@ -360,7 +360,6 @@ if (!turboshaft_pipeline.OptimizeTurboshaftGraph(linkage_)) return FAILED;
 - IC 单态、多态与超态状态机以及原型链 `Protector` 失效如何触发 `NotifyICChanged` 退避：[JS-07｜Inline Cache（IC）状态机：单态、多态、超态退化与 Prototype 链失效](./07-inline-caches-ic-polymorphic-megamorphic.md)
 - 第 4 层峰值优化器如何从 Sea-of-Nodes 转向 Turboshaft 紧凑 CFG 并落地逃逸分析与范围推导：[JS-09｜TurboFan 到 Turboshaft：从 Sea-of-Nodes 转向 CFG IR、逃逸分析与范围推导](./09-turbofan-turboshaft-sea-of-nodes-cfg.md)
 - 推测性优化失效后的 Eager/Lazy Deopt 栈帧重建、OSR 细节与逆优化风暴治理：[JS-10｜推测性优化与 Deoptimization（Eager/Lazy）、OSR 与逆优化风暴治理](./10-deoptimization-osr-bailouts-speculation.md)
-- 跨语言分层编译对照——HotSpot 分层编译 C1/C2 计数器调度：[《Java 源码长卷》](https://zyaochen.github.io/java-source-scroll/)；LuaJIT 跟踪编译（Trace JIT）如何跳过方法级中层编译：[《LuaJIT 源码长卷》](https://zyaochen.github.io/luajit-source-scroll/)；CPython 3.15 自适应特化与 Copy-and-Patch 模板 JIT：[《Python 源码长卷》](https://zyaochen.github.io/python-source-scroll/)
 
 ---
 

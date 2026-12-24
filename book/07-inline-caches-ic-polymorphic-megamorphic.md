@@ -394,7 +394,6 @@ TypeScript 编译器在 2022 至 2024 年间两次集中治理了 V8 多态 4 �
 - `FeedbackVector` 延迟分配、25 类反馈槽与字节码处理器分发：[JS-06｜解析、Ignition 字节码与内联缓存｜Ignition 累加器寄存器字节码、字节码处理器与 FeedbackVector 收集](./06-ignition-register-bytecode-interpreter.md)
 - Sparkplug 复用 `FeedbackVector` 与 Maglev 消费单态/多态反馈建 SSA 图：[JS-08｜四级 JIT 编译器、去优化与沙箱｜Sparkplug 无 IR 基线编译与 Maglev 中层 SSA 编译器](./08-sparkplug-baseline-maglev-midtier-jit.md)
 - `DependentCode::DeoptimizeDependencyGroups` 懒去优化与逆优化风暴治理：[JS-10｜四级 JIT 编译器、去优化与沙箱｜推测性优化与 Deoptimization（Eager/Lazy）、OSR 与逆优化风暴治理](./10-deoptimization-osr-bailouts-speculation.md)
-- 跨语言对照——CPython PEP 659 自适应内联缓存：[《Python 源码长卷》](https://zyaochen.github.io/python-source-scroll/)；HotSpot 单态/双态/超态调用点与 CHA：[《Java 源码长卷》](https://zyaochen.github.io/java-source-scroll/)；LuaJIT Trace Recorder 规避动态表查找：[《LuaJIT 源码长卷》](https://zyaochen.github.io/luajit-source-scroll/)
 
 ---
 
