@@ -336,7 +336,7 @@ ECMAScript 规范允许用户改写内置原型或 `Symbol` 属性（如 `Array.
 - **根因链路**：WebStreams 的每次 `read()`、`write()`、`enqueue()` 与访问器入口均需执行品牌校验（`isReadableStream`、`isWritableStreamDefaultWriter`、`isTransformStreamDefaultController` 等）。此前这些校验函数全由单一工厂 `isBrandCheck(brand)` 批量返回闭包。在 V8 内部，同一函数字面量创建的闭包共享同一个 `FeedbackVector`，于是所有不同流类的对象全部汇流到同一处 `value[kState]` 与 `value[kType]` `LoadIC` 槽位，接收者 `Map` 数量越过 4 个上限，导致整条 WebStreams 热路径的品牌校验全面退化为 `MEGAMORPHIC`。
 - **修复与实测收益**：PR `#67433` 移除 `isBrandCheck` 工厂，将每项品牌校验改为独立的具名函数以隔离 `FeedbackVector`。一手实测显示：交替校验不同流类的微基准单次耗时从约 53 ns 降至约 22 ns（降幅 58.49%，吞吐提升 2.41 倍，见 `calc/07.py`）；单核绑核 20 轮 `benchmark/compare.js` 测试中，`webstreams/readable-read.js` 提速 5.91%、`webstreams/pipe-through.js`（`kind='transform'`）提速 3.28%、`webstreams/encoding-streams.js`（`kind='decode'`）提速 2.48%，其余 31 组无统计回归[[26]](https://github.com/nodejs/node/pull/67433)。
 
-### 5.2 【公开事故】Microsoft TypeScript（`#51880` / `#59198`）：AST `Node` 与 `Symbol` 形状越界引爆全编译器超态悬崖
+### 5.2 【公开事故】Microsoft TypeScript（`#51880` / `#59198`）：AST `Node` 与 `Symbol` 形状越界导致全编译器超态退化
 
 TypeScript 编译器在 2022 至 2024 年间两次集中治理了 V8 多态 4 形状墙导致的全链路超态退化[[27]](https://github.com/microsoft/TypeScript/pull/51880)[[28]](https://github.com/microsoft/TypeScript/issues/59198)。
 

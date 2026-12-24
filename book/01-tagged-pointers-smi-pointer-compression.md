@@ -24,7 +24,7 @@
 | 第 3 章 | 4 GiB 压缩笼如何用 `r14`/`x28` 两指令解压？外部代码空间与多笼隔离如何协同？ | `ptr-compr.h`、`ptr-compr-inl.h`、`macro-assembler-x64.cc`、`heap.cc` |
 | 第 4 章 | Node.js 为何默认关闭指针压缩而 Chrome/Electron/Workers 默认开启？如何做工程选型？ | `common.gypi`、`configure.py`、`environment.cc`、`node_options.cc` |
 | 第 5 章 | 4 GiB 硬顶、共享笼挤兑与构建断层如何酿成事故？2,000 万条记录算例能省多少内存？ | Electron/VS Code、Cloudflare Workers、Node.js v22 构建故障与 `calc/01.py` |
-| 第 6 章 | 面对堆暴涨、隐性装箱或 4 GiB OOM，如何落地线上排障与调优？ | 12 条可执行 Runbook 检查项 |
+| 第 6 章 | 面对堆内存陡增、隐性装箱或 4 GiB OOM，如何落地线上排障与调优？ | 12 条可执行 Runbook 检查项 |
 
 ---
 
@@ -377,7 +377,7 @@ size_t Heap::AllocatorLimitOnMaxOldGenerationSize(uint64_t physical_memory) {
 
 在单进程多 Isolate 场景中，指针压缩经历了三代演进：
 
-1. **V8 8.0 早期（每 Isolate 一笼）**：每个 Isolate 独立 `mmap` 一块 4 GiB 笼并用 `thread_local` 存基址，多 Worker 时虚存保留量暴涨且难以共享堆结构。
+1. **V8 8.0 早期（每 Isolate 一笼）**：每个 Isolate 独立 `mmap` 一块 4 GiB 笼并用 `thread_local` 存基址，多 Worker 时虚存保留量显著上升且难以共享堆结构。
 2. **V8 9.2 共享笼（`V8_COMPRESS_POINTERS_IN_SHARED_CAGE`）**：2021 年 7 月 V8 9.2 默认改为全进程共享同一块 4 GiB 笼[[18]](https://v8.dev/blog/v8-release-92)，`MainCage::base_` 变为全局静态变量省去 TLS 读取，却将整进程所有线程的 V8 堆总额锁死在 4 GiB——1 主线程加 3 Worker 平均每线程仅分到 1,024 MiB。
 3. **2024–2025 多笼隔离（`v8::IsolateGroup`）**：Cloudflare 联合 Igalia 在 V8 上游落地 `IsolateGroup`，每组拥有独立 4 GiB 笼与独立沙箱[[27]](https://blog.cloudflare.com/safe-in-the-sandbox-security-hardening-for-cloudflare-workers/)[[28]](https://github.com/nodejs/node/pull/60254)。多笼模式（`V8_COMPRESS_POINTERS_IN_MULTIPLE_CAGES`）下 `MainCage::base_` 回归 `thread_local`，切换 Isolate 时由 `PtrComprCageAccessScope` 原子刷新主笼、外部代码空间与受信任笼基址[[7]](https://github.com/nodejs/node/blob/v26.15.1/deps/v8/src/common/ptr-compr.h)[[8]](https://github.com/nodejs/node/blob/v26.15.1/deps/v8/src/common/ptr-compr-inl.h)。
 
@@ -407,7 +407,7 @@ size_t Heap::AllocatorLimitOnMaxOldGenerationSize(uint64_t physical_memory) {
 
 与此同时，Node.js v26.15.1 的 C++ 运行时已完成两项关键就绪改造：
 
-- **Worker 独立多笼（`src/api/environment.cc`）**：`GetOrCreateIsolateGroup()` 在多笼压缩构建下为每个环境调用 `IsolateGroup::Create()`，让主线程与每个 `worker_threads` 线程各自持有独立 4 GiB 笼，彻底打破整进程共享 4 GiB 的旧瓶颈[[15]](https://github.com/nodejs/node/blob/v26.15.1/src/api/environment.cc)[[28]](https://github.com/nodejs/node/pull/60254)。
+- **Worker 独立多笼（`src/api/environment.cc`）**：`GetOrCreateIsolateGroup()` 在多笼压缩构建下为每个环境调用 `IsolateGroup::Create()`，让主线程与每个 `worker_threads` 线程各自持有独立 4 GiB 笼，突破整进程共享 4 GiB 的旧瓶颈[[15]](https://github.com/nodejs/node/blob/v26.15.1/src/api/environment.cc)[[28]](https://github.com/nodejs/node/pull/60254)。
 - **百分比堆上限自动封顶（`src/node_options.cc`）**：使用 `--max-old-space-size-percentage` 计算堆配额时，`#ifdef V8_COMPRESS_POINTERS` 分支先将 `uv_get_total_memory()` 与 `kMaxPointerCompressionHeap`（4 GiB）取最小值作为 `total_memory`，在无 cgroup 限制时防止按 64 GiB 宿主机推导出压缩笼无法兑现的虚假上限。
 
 ### 4.2 服务端与端侧的路线分化：四类运行时的真实权衡

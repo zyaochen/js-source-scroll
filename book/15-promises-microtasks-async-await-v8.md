@@ -23,7 +23,7 @@
 | 2. `async/await` 1 Tick 革命与零开销异步栈 | 3→1 Tick 演进、`AsyncFunctionAwait` 直挂无壳 Reaction、异步栈逆推 | `deps/v8/src/builtins/{promise-resolve.tq,builtins-async-function-gen.cc}` |
 | 3. `MicrotaskQueue` 环形队列与 Node.js 双轨排空 | `ring_buffer_`（最小容量 8 倍增）、`FixedQueue` 与 `processTicksAndRejections` | `execution/microtask-queue.{h,cc}`、`lib/internal/process/task_queues.js`、`src/node_task_queue.cc` |
 | 4. 四种异步原语选型与 `unhandledRejection` | `nextTick` vs `queueMicrotask` vs `setImmediate` vs `setTimeout(0)` 与崩溃策略 | `lib/internal/process/promises.js`、`lib/internal/promise_hooks.js` |
-| 5. 公开事故与微任务饥饿/泄漏算例 | `nodejs/node#17469`、`v8.dev/blog/fast-async`、`#3335`/`#37484`/`#5084` 与双模型算例 | GitHub / v8.dev / Node.js Docs / `calc/15.py` |
+| 5. 公开事故与微任务饥饿/泄漏算例 | `nodejs/node#17469`、`v8.dev/blog/fast-async`、`#37484`/`#51871`/`#5084` 与双模型算例 | GitHub / v8.dev / Node.js Docs / `calc/15.py` |
 | 6. 异步微任务排障与治理 Runbook | 12 条面向微任务饥饿、Reaction 泄漏、超时取消与未捕获拒绝的实操清单 | `lib/internal/process/{task_queues.js,promises.js}` |
 
 ## 1. `JSPromise` 与 `PromiseReaction`：56 B 对象与单链表状态机
@@ -47,7 +47,7 @@
 
 当一个 Pending 状态的 Promise 被连续调用三次 `p.then(f1); p.then(f2); p.then(f3);` 时，如果 V8 维护尾指针就得多占 8 B 内存，而从头遍历找尾则会退化成 O(N^2)。V8 的解法非常巧妙：每次 `.then()` 都是 O(1) 头插（链表呈现 `f3 -> f2 -> f1 -> 0`）；等到 `resolve(val)` 真正触发时（`promise-reaction-job.tq`），一次性原地反转单链表恢复 `f1 -> f2 -> f3`，再按顺序逐个封装为 `PromiseReactionJobTask` 推入 `MicrotaskQueue`，既保住 56 B 极限体积又 100% 严守 ECMAScript 先进先出（FIFO）唤醒顺序 [[4]](https://github.com/nodejs/node/blob/v26.15.1/deps/v8/src/builtins/promise-reaction-job.tq) [[20]](https://tc39.es/ecma262/#sec-promise-objects)。
 
-同时，`js-promise.tq:17-22` 的 `SetStatus` 用断言锁定了三态不可逆铁律：只有 `kPending` 可以跃迁至 `kFulfilled` 或 `kRejected`，之后任何重复 `resolve`/`reject` 调用都被静默丢弃。若是 `kRejected` 且 `has_handler == false`，V8 会把该 Promise 通知宿主（Node.js 经 `lib/internal/process/promises.js` 记入待检拒绝列表），直到本轮微任务检查点彻底排空仍无人挂 `.catch()` 时才触发 `unhandledRejection` [[2]](https://github.com/nodejs/node/blob/v26.15.1/deps/v8/src/objects/js-promise.tq) [[12]](https://github.com/nodejs/node/blob/v26.15.1/lib/internal/process/promises.js)。
+同时，`js-promise.tq:17-22` 的 `SetStatus` 用断言锁定了三态不可逆不变量：只有 `kPending` 可以跃迁至 `kFulfilled` 或 `kRejected`，之后任何重复 `resolve`/`reject` 调用都被静默丢弃。若是 `kRejected` 且 `has_handler == false`，V8 会把该 Promise 通知宿主（Node.js 经 `lib/internal/process/promises.js` 记入待检拒绝列表），直到本轮微任务检查点彻底排空仍无人挂 `.catch()` 时才触发 `unhandledRejection` [[2]](https://github.com/nodejs/node/blob/v26.15.1/deps/v8/src/objects/js-promise.tq) [[12]](https://github.com/nodejs/node/blob/v26.15.1/lib/internal/process/promises.js)。
 
 ![JSPromise 不可逆三态机与 unhandledRejection 延迟告警时机](assets/15-promises-microtasks-async-await-v8/fig-03.svg)
 
@@ -142,12 +142,12 @@ function processTicksAndRejections() {
 - 问题与转折：早期每次 `await` 强制创建额外包装 Promise 与 throwaway Promise 并穿行 3 次微任务检查点，不仅徒增新生代分配，还让异步微基准性能劣于传统写法；同时生产排障中 Promise 链堆栈断裂导致排障困难。
 - 落地收益：推动 TC39 修订规范并随 V8 7.2 推出单微任务快速路径与零开销异步栈跟踪后，`async/await` 全面追平乃至反超手写 `.then()` 链，且在零稳态性能损失下恢复了完整跨 `await` 错误堆栈，奠定了现代 Node.js 异步编程基石 [[1]](https://v8.dev/blog/fast-async)。
 
-### 5.3 【公开事故】Node.js `process.nextTick` 排空语义演变与 I/O 饥饿警示（`nodejs/node#3335` / `#37484` / `#51871`，2015–2024）
+### 5.3 【公开记录】Node.js `process.nextTick` 排空语义演变与 I/O 饥饿警示（`nodejs/node#37484` / `#51871`，2021–2024）
 
-Node.js 核心仓库跨越近十年的三组讨论完整刻画了 `process.nextTick` 饥饿问题的历史脉络 [[15]](https://github.com/nodejs/node/issues/3335) [[16]](https://github.com/nodejs/node/pull/37484) [[17]](https://github.com/nodejs/node/issues/51871)：
+Node.js 官方 API 规范与核心仓库的两组变更记录了 `process.nextTick` 饥饿问题的治理脉络 [[15]](https://nodejs.org/api/process.html#processnexttickcallback-args) [[16]](https://github.com/nodejs/node/pull/37484) [[17]](https://github.com/nodejs/node/issues/51871)：
 
-- 语义确立（`#3335`，2015）：Node.js 将 `nextTick` 确立为「每次 V8 调用返回后立即彻底排空」，在获得极低延迟的同时，维护者即明确记录了递归 `nextTick` 会饿死底层 I/O 的固有风险 [[15]](https://github.com/nodejs/node/issues/3335)。
-- 官方风向转向（`#37484`，2021 & `#51871`，2024）：随着大量跨端库与高并发服务因混用 `nextTick` 触发事件循环阻塞与顺序困惑，Node.js 通过 PR `#37484` 正式修订官方文档，推荐开发者优先选用标准 `queueMicrotask()`（跨运行时统一语义）或 `setImmediate()`（避免饿死 I/O），并持续在 `#51871` 澄清微任务与 tick 边界 [[16]](https://github.com/nodejs/node/pull/37484) [[17]](https://github.com/nodejs/node/issues/51871)。
+- 语义与风险定义（Node.js `process.nextTick` API 文档）：Node.js 将 `nextTick` 队列定义为「在当前操作完成后、事件循环继续前立即排空」，在提供极低延迟的同时，官方文档明确警示递归调用 `process.nextTick()` 会阻止事件循环进入 `poll` 阶段，从而饿死底层 I/O [[15]](https://nodejs.org/api/process.html#processnexttickcallback-args)。
+- 官方推荐转向（`#37484`，2021 & `#51871`，2024）：随着跨端库与高并发服务因混用 `nextTick` 触发事件循环阻塞与顺序困惑，Node.js 通过 PR `#37484` 修订官方文档，推荐优先选用标准 `queueMicrotask()`（跨运行时语义统一）或 `setImmediate()`（避免饿死 I/O），并在 `#51871` 持续澄清微任务与 tick 边界 [[16]](https://github.com/nodejs/node/pull/37484) [[17]](https://github.com/nodejs/node/issues/51871)。
 
 ### 5.4 【示意】微任务饥饿与 `Promise.race` 泄漏双模型算例
 
@@ -219,7 +219,7 @@ $$
 
 [14] Node.js Core. Memory leak in Promise.race with long-lived promise (nodejs/node#17469) (2017) [https://github.com/nodejs/node/issues/17469](https://github.com/nodejs/node/issues/17469)
 
-[15] Node.js Core. nextTick should be cleared after every v8 invocation (nodejs/node#3335) (2015) [https://github.com/nodejs/node/issues/3335](https://github.com/nodejs/node/issues/3335)
+[15] Node.js API Documentation. `process.nextTick(callback[, ...args])` — Queue Draining & I/O Starvation Warning (2026) [https://nodejs.org/api/process.html#processnexttickcallback-args](https://nodejs.org/api/process.html#processnexttickcallback-args)
 
 [16] Node.js Core. doc: recommend queueMicrotask over process.nextTick (nodejs/node#37484) (2021) [https://github.com/nodejs/node/pull/37484](https://github.com/nodejs/node/pull/37484)
 

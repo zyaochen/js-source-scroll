@@ -110,7 +110,7 @@ let defaultHighWaterMarkObjectMode = 16;
 
 自 Node.js 22 起（`nodejs/node#52037`），Linux 与 macOS 上所有字节流的默认高水位 `highWaterMark` 已从经典教程里的 16 KiB 提高到了 64 KiB（Windows 因底层句柄与分页特征保持 16 KiB，对象模式保持 16 个对象）[[3]](https://github.com/nodejs/node/blob/v26.15.1/lib/internal/streams/state.js)[[14]](https://github.com/nodejs/node/pull/52037)。开发者既可以通过 `stream.setDefaultHighWaterMark(false, 16 * 1024)` 进程级覆写，也可以在单条流构造函数里单独传 `highWaterMark`。
 
-理解背压必须牢记一条铁律：`highWaterMark` 是礼貌的交通灯（软水位），不是拦车桩（硬上限） [[5]](https://github.com/nodejs/node/blob/v26.15.1/lib/internal/streams/writable.js)[[20]](https://nodejs.org/en/learn/modules/backpressuring-in-streams)。当调用方往 `Writable` 流写入数据时，`lib/internal/streams/writable.js` 会把未落盘/未发出的字节累计进 `state.length`：
+理解背压必须牢记一条基本原则：`highWaterMark` 是礼貌的交通灯（软水位），不是拦车桩（硬上限） [[5]](https://github.com/nodejs/node/blob/v26.15.1/lib/internal/streams/writable.js)[[20]](https://nodejs.org/en/learn/modules/backpressuring-in-streams)。当调用方往 `Writable` 流写入数据时，`lib/internal/streams/writable.js` 会把未落盘/未发出的字节累计进 `state.length`：
 
 1. 只要 `state.length < highWaterMark`，`writable.write(chunk)` 返回 `true`，表示缓冲区充裕，上游可以继续推送。
 2. 一旦 `state.length >= highWaterMark`，`writable.write(chunk)` 依然会接下这块数据，但返回值变为 `false`——同时把内部 `needDrain` 标志置为 `true`。
@@ -179,7 +179,7 @@ Undici 抛弃了传统 `node:http` 围绕慢速 `IncomingMessage` / `ClientReque
 ![Node.js Buffer/Stream 扩容与 Undici 连接治理演进（2024–2026）](assets/17-nodejs-buffer-streams-backpressure-undici/fig-08.svg)
 *图 17-08：2024–2026 年围绕 Undici 背压与 H2 会话、Stream 64 KiB 水位及 Buffer 64 KiB 池的四次关键演进。*
 
-### 4.1 【公开事故】`CVE-2024-24750`（`GHSA-9f24-jqhm-jfcw`）与 `nodejs/undici#3895`：未消费 `fetch()` 响应体引爆背压失效、RSS 泄漏与连接池死锁（2024–2025）
+### 4.1 【公开事故】`CVE-2024-24750`（`GHSA-9f24-jqhm-jfcw`）与 `nodejs/undici#3895`：未消费 `fetch()` 响应体引发背压失效、RSS 泄漏与连接池死锁（2024–2025）
 
 这是迁移到原生 `fetch()` 后最常踩中的头号线上坑。第一阶段是 2024 年 2 月披露的安全公告 `GHSA-9f24-jqhm-jfcw`（`CVE-2024-24750`）[[15]](https://github.com/nodejs/undici/security/advisories/GHSA-9f24-jqhm-jfcw)：在 Undici `>= 6.0.0, < 6.6.1` 中，封装响应体的 Web `ReadableStream` 在 `start()` 钩子里急切拉取底层网络字节而不遵守消费者背压，导致只要业务调用 `fetch(url)` 后不消费或慢速消费 `response.body`，上游发来的全部字节就会无限制堆积在内存中直至 OOM；Undici `6.6.1` 将其修复为按 `pull()` 需求拉取 [[15]](https://github.com/nodejs/undici/security/advisories/GHSA-9f24-jqhm-jfcw)。
 
@@ -198,7 +198,7 @@ Undici 抛弃了传统 `node:http` 围绕慢速 `IncomingMessage` / `ClientReque
 
 ---
 
-## 5. 堆外 RSS 暴涨与出站 HTTP 挂起排障决策树
+## 5. 堆外 RSS 持续攀升与出站 HTTP 挂起排障决策树
 
 当线上出现「V8 `heapUsed` 平稳，但容器 RSS / `arrayBuffers` 一路上涨」或「出站 `fetch` 间歇性卡死 5 分钟」时，按图 17-09 的二分路径可迅速锁定根因：
 

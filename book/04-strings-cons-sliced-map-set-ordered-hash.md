@@ -343,7 +343,7 @@ bool MarkCompactCollector::MarkTransitiveClosureUntilFixpoint() {
 
 该故障与 2020 年 Node.js Issue `#31891` 一脉相承 [[26]](https://github.com/nodejs/node/issues/31891)：循环构造 10 MiB 随机串并仅留 `text.substr(0, 12)` 时 100 轮内存平稳；仅将长度增至 13（`text.substr(0, 13)`），`SlicedString` 即永久滞留每块 10 MiB 父串直至 OOM。任何从大报文长期留存长度 $`\ge 13`$ 子串的代码都需在入库前显式脱钩。
 
-### 5.2 【公开事故】Node.js 安全公告 `CVE-2025-27209` 与 `CVE-2026-21717`：`rapidhash` 硬编码秘密与整数索引快路径双次引爆 `StringTable` HashDoS
+### 5.2 【公开事故】Node.js 安全公告 `CVE-2025-27209` 与 `CVE-2026-21717`：`rapidhash` 硬编码秘密与整数索引快路径两次触发 `StringTable` HashDoS
 
 2025 年 7 月与 2026 年 3 月，Node.js 官方安全公告连续披露两起针对 V8 字符串哈希与 `StringTable` 的 HashDoS 漏洞 [[27]](https://nodejs.org/en/blog/vulnerability/july-2025-security-releases) [[28]](https://nodejs.org/en/blog/vulnerability/march-2026-security-releases)：
 

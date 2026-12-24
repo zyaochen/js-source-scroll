@@ -283,7 +283,7 @@ bool Scope::MustAllocateInContext(Variable* var) {
 
 这笔权衡在常规代码里高效且省内存，却造就了一条反直觉的堆保留公理：只要外层作用域分配了堆上 `Context`，所有在该作用域（或其任意嵌套子作用域）内创建的 `JSFunction`，无论自身函数体是否读写槽内变量，其 `fn.context` 都会直接或经 `PREVIOUS_INDEX` 强引用整份共享 `Context`。
 
-### 4.2 三种在生产中反复引爆的逃逸拓扑
+### 4.2 三种在生产中反复出现的逃逸拓扑
 
 1. **拓扑一：死兄弟闭包连带钉死大对象（Sibling Retention）**：同一处理器函数里，死分支或调试闭包 `unusedDebug` 提及了 2 MiB 的 `rawPayload`，长命箭头回调 `onMetric` 只读写 `hits`。函数返回后 `unusedDebug` 立即被回收，可 `rawPayload` 早已进入 `FunctionContext`，由 `GC Root -> onMetric -> context -> rawPayload` 永久保活：
 
@@ -335,7 +335,7 @@ function handleSession(rawPayload) {
 - **源码级根因**：该故障将直接 `eval` 作用域逃逸与 Isolate 脚本编译缓存叠加在了一起 [[30]](https://github.com/module-federation/core/pull/5030)：
   1. **直接 `eval` 致 `closure -> context -> data` 双倍滞留**：`fetchAndRun` 经 HTTP 拉取远程源码串 `data` 后，用直接 `eval` 执行 `(function(exports, require, __dirname, __filename){ ... })` 包装串。按 `ast/scopes.cc` 的 `inner_scope_calls_eval()` 规则，`fetchAndRun` 作用域内所有具名变量（含 3 MB 的 `data`）全部逃逸进扩展 `FunctionContext`，使 Chunk 内每个模块工厂闭包在 V8 为脚本保留的扁平源码之外，再多钉死一份 3 MB 字符串——单个 3 MB 活跃 Chunk 吞掉 6 MB 字符串内存（2.0 倍放大）[[12]](https://github.com/nodejs/node/blob/v26.15.1/deps/v8/src/ast/scopes.cc)。
   2. **Isolate 编译缓存不随时间淘汰且拍照即清**：V8 的 Isolate 编译缓存保留每个不同脚本的源码与编译结果，仅在逼近堆上限（默认取物理内存而非容器 cgroup）时淘汰；且采集 Heap Snapshot 会清空该缓存，令线上每轮约 6.4 MB 的增长在快照里「隐身」。
-- **修复与启示**：PR `#5030` 废除 `fetchAndRun` 中的直接 `eval`，统一由 SDK 经 `vm.Script` 编译远程模块并绕过编译缓存，一举切断 `closure -> context -> data` 双倍滞留链 [[30]](https://github.com/module-federation/core/pull/5030)。
+- **修复方案与启示**：PR `#5030`（截至 2026-12 仍在上游评审推进）提出废除 `fetchAndRun` 中的直接 `eval`，统一由 SDK 经 `vm.Script` 编译远程模块并绕过编译缓存，以切断 `closure -> context -> data` 双倍滞留链 [[30]](https://github.com/module-federation/core/pull/5030)。
 
 ### 5.4 【示意】共享 `Context` 链式滞留放大与堆上限击穿定量算例
 

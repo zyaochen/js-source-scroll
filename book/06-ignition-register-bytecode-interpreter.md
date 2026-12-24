@@ -8,7 +8,7 @@
 
 - **单一前端 IR 替代九套基线汇编**：Ignition 将 AST 编译为 212 条基于隐式累加器与虚拟寄存器的变长字节码，体积压至等价基线机器码的 25%–50%，在低内存 ARM64 设备上基线代码内存收缩 9 倍[[23]](https://v8.dev/blog/ignition-interpreter)。Sparkplug、Maglev 与 TurboFan/Turboshaft 全部直接消费同一份 `BytecodeArray`，消除早期 Crankshaft 需从源码重解析的双轨撕裂。
 - **隐式累加器、三级操作数缩放与尾调用跳表压低解释开销**：V8 14.6 `BYTECODE_LIST` 共 212 条指令（194 条 CSA 处理器、1 条 `V_TSA` 试验处理器 `BitwiseNot`、16 条单字节 `ShortStar` 与 1 条 `Illegal`），其中 197 条（92.92%）隐式读写或覆写累加器，省去约三分之一操作数字节。处理器经 CodeStubAssembler 编译进内置快照，通过 3 × 256 = 768 项（64 位占 6 KiB）的 `dispatch_table_` 尾调用串联，`StarDispatchLookahead` 就地融合紧跟的 `Star0..Star15` 拆散分支预测碰撞。
-- **`FeedbackVector` 延迟分配把冷函数内存归零，靠位或格零写屏障喂给 JIT**：全量关闭类型反馈会使页面加载慢 12%、V8 CPU 暴涨 120%[[26]](https://v8.dev/blog/v8-lite)；全量急切分配又吞噬大量堆空间。默认开启的 `lazy_feedback_allocation` 让冷函数仅在 `FeedbackCell` 挂轻量 `ClosureFeedbackCellArray`（2 闭包槽仅 32 B），待扣尽 8 倍字节码长度的 `interrupt_budget` 后才分配 `FeedbackVector`（48 B 头 + 8 B/槽）并触发 Sparkplug。二元算术与比较反馈用单调位或 `Smi` 格编码，更新仅需 `SmiOr` 且全程 `SKIP_WRITE_BARRIER`。
+- **`FeedbackVector` 延迟分配把冷函数内存归零，靠位或格零写屏障喂给 JIT**：全量关闭类型反馈会使页面加载慢 12%、V8 CPU 耗时上升 120%[[26]](https://v8.dev/blog/v8-lite)；全量急切分配又吞噬大量堆空间。默认开启的 `lazy_feedback_allocation` 让冷函数仅在 `FeedbackCell` 挂轻量 `ClosureFeedbackCellArray`（2 闭包槽仅 32 B），待扣尽 8 倍字节码长度的 `interrupt_budget` 后才分配 `FeedbackVector`（48 B 头 + 8 B/槽）并触发 Sparkplug。二元算术与比较反馈用单调位或 `Smi` 格编码，更新仅需 `SmiOr` 且全程 `SKIP_WRITE_BARRIER`。
 - **Bytecode Flushing 回收 5%–15% 堆内存，但三类边界失配反复引发生产故障**：字节码及元数据通常占 V8 堆约 15%[[25]](https://v8.dev/blog/v8-release-74)。Major GC 默认在函数闲置 6 轮后将 `BytecodeArray` 退回 24 B `UncompiledDataWithoutPreparseData` 并剥离 `FeedbackVector`。一旦某指令往 `FeedbackVector` 写入无界强引用缓存（Node.js v26 `Add_StringConstant_Internalize`）、覆盖率工具用强根钉死 `FeedbackVector`（`NODE_V8_COVERAGE`）或占位空源串遭遇冲刷重解析（Bytenode），都会直接诱发 OOM 或随机语法错误。
 
 ![弃用基线机器码：一份字节码统一四级 JIT 前端](assets/06-ignition-register-bytecode-interpreter/fig-01.svg)
@@ -223,7 +223,7 @@ void InterpreterAssembler::DispatchToBytecodeHandlerEntry(
 
 ### 3.1 为什么既不能关闭反馈向量，也不能急切全量分配
 
-Ignition 字节码本身不含静态类型信息。为了让内联缓存（IC，见《JS-07》）与上层 Maglev/TurboFan 获知运行时类型，V8 把各多态站点的观测结果记录在 `FeedbackVector` 中。2018–2019 年 V8 Lite 实验曾测试过完全不分配 `FeedbackVector`：虽然整体网页堆降了 22%，却导致页面加载倒退 12%、V8 CPU 耗时暴涨 120%。反过来，若对所有刚编译的函数急切分配 `FeedbackVector`，大量仅跑一次的冷函数又会白白滞留数百字节反馈槽。
+Ignition 字节码本身不含静态类型信息。为了让内联缓存（IC，见《JS-07》）与上层 Maglev/TurboFan 获知运行时类型，V8 把各多态站点的观测结果记录在 `FeedbackVector` 中。2018–2019 年 V8 Lite 实验曾测试过完全不分配 `FeedbackVector`：虽然整体网页堆降了 22%，却导致页面加载倒退 12%、V8 CPU 耗时攀升 120%。反过来，若对所有刚编译的函数急切分配 `FeedbackVector`，大量仅跑一次的冷函数又会白白滞留数百字节反馈槽。
 
 自 V8 7.7 起默认启用的 `--lazy-feedback-allocation`（`flag-definitions.h` 第 1164 行，`lazy_feedback_allocation = true`）给出了平衡解[[22]](https://github.com/nodejs/node/blob/v26.15.1/deps/v8/src/flags/flag-definitions.h)：冷函数先在无反馈向量状态下跑 Ignition，执行够多字节码后才分配 `FeedbackVector`。Chrome 线上大盘实测桌面端降堆 1%–2%（无性能退化）、移动端降堆 5%–6% 且低端机响应更快。
 
@@ -378,7 +378,7 @@ extern class FeedbackVector extends HeapObject {
 
 ### 5.2 【公开事故】Node.js `NODE_V8_COVERAGE` 精准覆盖率强根钉死全部 `FeedbackVector` 致 OOM（`nodejs/node#44364`，2022–2026）
 
-- **事故现象**：2022 年 8 月，Node.js 核心维护者 Joyee Cheung 提交 `nodejs/node#44364`（关联上游 `v8:13183`）：设置 `NODE_V8_COVERAGE=/tmp` 后，在单进程内循环编译执行 `vm.Script`（或运行多文件 `jsdom` Jest 测试套件）会引发老生代持续暴涨直至 OOM[[28]](https://github.com/nodejs/node/issues/44364)。复现脚本用 `NODE_V8_COVERAGE=/tmp node --max_old_space_size=30` 在全新 `vm.createContext({})` 中反复运行 `new vm.Script('Date.now();'.repeat(10000))`，迅速打爆 30 MB 堆限制。
+- **事故现象**：2022 年 8 月，Node.js 核心维护者 Joyee Cheung 提交 `nodejs/node#44364`（关联上游 `v8:13183`）：设置 `NODE_V8_COVERAGE=/tmp` 后，在单进程内循环编译执行 `vm.Script`（或运行多文件 `jsdom` Jest 测试套件）会引发老生代持续攀升直至 OOM[[28]](https://github.com/nodejs/node/issues/44364)。复现脚本用 `NODE_V8_COVERAGE=/tmp node --max_old_space_size=30` 在全新 `vm.createContext({})` 中反复运行 `new vm.Script('Date.now();'.repeat(10000))`，迅速耗尽 30 MB 堆限制。
 - **源码级根因**：`NODE_V8_COVERAGE` 启用带 `callCount: true` 的精确覆盖率，要求在进程退出时仍能从早已结束的临时函数里读出调用计数。查看 `deps/v8/src/objects/feedback-vector.cc`（第 330–332、375–383 行）：
 
 ```cpp
@@ -400,7 +400,7 @@ void FeedbackVector::AddToVectorsForProfilingTools(
 ### 5.3 【公开事故】Bytenode 在 Node.js 12+ 遭遇 V8 7.4 Bytecode Flushing 触发随机 `SyntaxError`（`bytenode/bytenode#41` 与 commit `08792d7`，2019–2020）
 
 - **事故现象**：2019 年 12 月，多位把 Express 工程经 `bytenode` 编译为 `.jsc` 字节码部署的开发者在升级至 Node.js 12（内置 V8 7.4+）后遭遇间歇性故障（`bytenode/bytenode#41`）[[29]](https://github.com/bytenode/bytenode/issues/41)：同一套 `.jsc` 在 Node.js 10 下长期稳定，在 Node.js 12 容器里启动初期正常，但运行约 1 分钟后访问冷门或 404 路由，Express 突然在 `Layer.handle` 抛出 `SyntaxError: Invalid or unexpected token`。
-- **源码级根因**：Node.js 12 内置的 V8 7.4 默认打开了 `--flush-bytecode`。Bytenode 加载 `.jsc` 时给 `new vm.Script(dummyCode, { cachedData })` 传入与原源码等长的占位无效字符串以隐匿源码。服务启动后未命中过的冷路由闭包在经历 6 轮 Major GC 后达到 `bytecode_old_age = 6`，被 `FlushBytecodeFromSFI()` 冲刷并退回 `CompileLazy`；后续请求首次命中该路由，`InterpreterEntryTrampoline` 跳入 `CompileLazy` 重解析 `dummyCode` 占位串，立刻引爆语法错误。
+- **源码级根因**：Node.js 12 内置的 V8 7.4 默认打开了 `--flush-bytecode`。Bytenode 加载 `.jsc` 时给 `new vm.Script(dummyCode, { cachedData })` 传入与原源码等长的占位无效字符串以隐匿源码。服务启动后未命中过的冷路由闭包在经历 6 轮 Major GC 后达到 `bytecode_old_age = 6`，被 `FlushBytecodeFromSFI()` 冲刷并退回 `CompileLazy`；后续请求首次命中该路由，`InterpreterEntryTrampoline` 跳入 `CompileLazy` 重解析 `dummyCode` 占位串，立刻触发语法错误。
 - **修复与二次回弹**：2020 年 1 月 27 日，Bytenode 作者在 commit `08792d7` 中紧接 `--no-lazy` 追加 `v8.setFlagsFromString('--no-flush-bytecode')` 修复 `#41`[[30]](https://github.com/bytenode/bytenode/commit/08792d7991f7a824c0877fc126697e8bff686130)；次日该改动又触发 `bytenode#48` 兼容性回弹——Node.js 10 不认识该标志导致加载即报错退出，最终迫使库侧按版本号探测。这也印证了 Node.js 官方 SEA 字节码缓存为何坚持同时保留真实外部字符串源码，而非强绑内部 V8 开关。
 
 ### 5.4 【示意】万级冷热混合函数场景下延迟分配与 Bytecode Flushing 堆开销定量算例

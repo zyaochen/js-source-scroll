@@ -229,7 +229,7 @@ void* JSTypedArray::DataPtr() {
 
 ![小定型数组走堆内字节数组，取缓冲才迁堆外](assets/03-elements-kinds-arrays-typedarrays/fig-06.svg)
 
-首次访问 `ta.buffer` 时，V8 进入 `JSTypedArray::GetBuffer`（`js-array-buffer.cc:331-375`）执行一次性晋升 [[15]](https://github.com/nodejs/node/blob/v26.15.1/deps/v8/src/objects/js-array-buffer.cc)：通过 `BackingStore::Allocate` 申请堆外内存、`memcpy` 拷出 `ByteArray`、`array_buffer->Setup(...)` 挂接 `ArrayBufferExtension`、清空 `elements = empty_byte_array`，最后调用 `SetOffHeapDataPtr` 先写 `external_pointer` 再以 `kReleaseStore` 清零 `base_pointer`（防并发 JIT 读到撕裂对）。按 `calc/03.py` 算例，100,000 个 32 B 摘要若不触碰 `.buffer`，每个占 248 B（压缩 184 B）全在新生代快速回收、0 次 `malloc`；一旦在循环内误读 `.buffer`，立刻引爆 100,000 次原生堆分配与清扫节点登记，推高原生堆碎片与 GC 压力。
+首次访问 `ta.buffer` 时，V8 进入 `JSTypedArray::GetBuffer`（`js-array-buffer.cc:331-375`）执行一次性晋升 [[15]](https://github.com/nodejs/node/blob/v26.15.1/deps/v8/src/objects/js-array-buffer.cc)：通过 `BackingStore::Allocate` 申请堆外内存、`memcpy` 拷出 `ByteArray`、`array_buffer->Setup(...)` 挂接 `ArrayBufferExtension`、清空 `elements = empty_byte_array`，最后调用 `SetOffHeapDataPtr` 先写 `external_pointer` 再以 `kReleaseStore` 清零 `base_pointer`（防并发 JIT 读到撕裂对）。按 `calc/03.py` 算例，100,000 个 32 B 摘要若不触碰 `.buffer`，每个占 248 B（压缩 184 B）全在新生代快速回收、0 次 `malloc`；一旦在循环内误读 `.buffer`，立刻触发 100,000 次原生堆分配与清扫节点登记，推高原生堆碎片与 GC 压力。
 
 ### 3.3 堆外 `BackingStore`、`ArrayBufferExtension` 与并发清扫
 

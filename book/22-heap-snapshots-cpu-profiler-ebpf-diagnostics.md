@@ -1,6 +1,6 @@
 # JS-22｜跨语言边界、WebAssembly 与生产排障｜V8 Heap Snapshot、Sampling Profiler、Diagnostics Channel 与 eBPF/perf 生产排障
 
-> **一句话**：全卷最后一条铁律是「可观测工具绝不能成为压垮生产服务的最后一根稻草」——在满载 2 GiB 容器里盲目调用 `v8.writeHeapSnapshot()` 会因全堆 STW 与 ~2x 峰值构图内存直接触发 OS OOMKill（`nodejs/node#50711`），生产线上应先用泊松采样 `SamplingHeapProfiler`（默认 512 KiB 均值，零停顿）、`Diagnostic Report` 与 `node:diagnostics_channel` 缩窄怀疑面，跨 JS/V8 C++/libuv/内核态则以 Linux `perf` + `--perf-prof`（`jit-<pid>.dump`）替代日写超 1 GB `/tmp` 地图的旧 `--perf-basic-prof`。
+> **一句话**：全卷最后一条基本原则是「可观测工具绝不能成为压垮生产服务的最后一根稻草」——在满载 2 GiB 容器里盲目调用 `v8.writeHeapSnapshot()` 会因全堆 STW 与 ~2x 峰值构图内存直接触发 OS OOMKill（`nodejs/node#50711`），生产线上应先用泊松采样 `SamplingHeapProfiler`（默认 512 KiB 均值，零停顿）、`Diagnostic Report` 与 `node:diagnostics_channel` 缩窄怀疑面，跨 JS/V8 C++/libuv/内核态则以 Linux `perf` + `--perf-prof`（`jit-<pid>.dump`）替代日写超 1 GB `/tmp` 地图的旧 `--perf-basic-prof`。
 >
 > 🎯 **这篇解决什么问题**：直读 `heap-snapshot-generator.cc`、`sampling-heap-profiler.cc`、`cpu-profiler.cc`、`perf-jit.cc`、`diagnostics_channel.js` 与 `node_report.cc` 厘清六大诊断工具的真实开销与盲区；复盘 `nodejs/node#50711` / `#33790` / `#63952`、Netflix `--perf-basic-prof` 爆盘与 `TracingChannel` 零订阅者提前分配三类生产踩坑；把 JS-01 至 JS-22 全卷底层机理收口为一张可直接上值班台的「崩 / 慢 / 涨」5 分钟排障决策树。
 >
@@ -154,7 +154,7 @@ export async function captureCpuProfile(seconds = 30, out = '/tmp/node.cpuprofil
 
 - [ ] 为所有生产 Node.js 容器默认开启 `--report-on-fatalerror --report-on-uncaught-exception --report-on-signal` 并定向至持久化诊断卷（注意脱敏环境变量），确保进程崩溃时毫秒级保留 JS/C++ 栈与 `uv_handle_t` 现场。
 - [ ] 监控大盘必须拆开展示并分别告警四组核心指标：`process.memoryUsage()` 四曲线（`heapUsed`/`external`/`arrayBuffers`/`rss`）、`monitorEventLoopDelay` P99（> 50 ms）、`eventLoopUtilization`（> 0.85）以及 GC 暂停耗时（`perf_hooks` `PerformanceObserver` `gc` 条目）。
-- [ ] 建立生产内存排障铁律：严禁对承载在线流量的满载容器直接调用 `v8.writeHeapSnapshot()`；第一步一律在线开启低开销 `SamplingHeapProfiler`（`--heap-prof` 或 Inspector 512 KiB 泊松采样）锁定泄漏调用栈。
+- [ ] 建立生产内存排障规范：严禁对承载在线流量的满载容器直接调用 `v8.writeHeapSnapshot()`；第一步一律在线开启低开销 `SamplingHeapProfiler`（`--heap-prof` 或 Inspector 512 KiB 泊松采样）锁定泄漏调用栈。
 - [ ] 确需抓取全量 `.heapsnapshot` 查看 `Retained Size` 与 `Retainers` 支配树时，先从负载均衡摘除该实例流量、确认可用物理内存 >= `2.2 * heapUsed`，并严格采用「预热 S1 → 压测 S2 → 再压测 S3」三快照差集法。
 - [ ] 谨慎配置 `--heapsnapshot-near-heap-limit`：确保 `--max-old-space-size`（或 `--max-old-space-size-percentage`）与容器 cgroup 硬限之间留出足够余量防止 `#50711` 式快照期 OOMKill，且明知其无法覆盖堆外 `Buffer`/原生内存 OOM（`#63952`）。
 - [ ] 当 `heapUsed` 平稳而 `rss`/`arrayBuffers` 持续攀升时，立即停止抓 V8 HeapSnapshot，转向核查 64 KiB Buffer 池切片解绑（JS-17）、Node-API `HandleScope`/`napi_ref`（JS-20）、Undici 未消费响应体及 Linux `glibc` 碎片（评估 `MALLOC_ARENA_MAX=2` 或 `jemalloc`/`mimalloc`）。

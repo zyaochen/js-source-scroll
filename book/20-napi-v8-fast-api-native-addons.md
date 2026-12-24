@@ -1,6 +1,6 @@
 # JS-20｜跨语言边界、WebAssembly 与生产排障｜Node-API（N-API）ABI 稳定性、HandleScope 陷阱与 V8 Fast API 零开销直调
 
-> **一句话**：在 JavaScript 与 C++/Rust 的跨语言边界上，Node-API（N-API）通过永久冻结 `NAPI_MODULE_VERSION = 1` 的纯 C ABI 终结了每次升级 V8 就全量 `node-gyp` 重编的噩梦，但开发者仍须亲手守住 `HandleScope`、上下文安全（`napi_set_instance_data`）、`ThreadSafeFunction` 与 V8 沙箱外部 Buffer 禁令（`electron#35801`）四道红线；而在运行时内建热路径上，Node.js `v26.15.1` 借助 V8 Fast API（`v8::CFunction::Make`）绕过 `FunctionCallbackInfo` 装箱，将单次跨界调用开销从 ~22–32 ns 压低至 ~3 ns。
+> **一句话**：在 JavaScript 与 C++/Rust 的跨语言边界上，Node-API（N-API）通过永久冻结 `NAPI_MODULE_VERSION = 1` 的纯 C ABI 终结了每次升级 V8 就全量 `node-gyp` 重编的维护负担，但开发者仍须亲手守住 `HandleScope`、上下文安全（`napi_set_instance_data`）、`ThreadSafeFunction` 与 V8 沙箱外部 Buffer 禁令（`electron#35801`）四道红线；而在运行时内建热路径上，Node.js `v26.15.1` 借助 V8 Fast API（`v8::CFunction::Make`）绕过 `FunctionCallbackInfo` 装箱，将单次跨界调用开销从 ~22–32 ns 压低至 ~3 ns。
 >
 > 🎯 **这篇解决什么问题**：直读 `src/js_native_api.h`、`src/node_api.h`、`src/js_native_api_v8.cc` 与 `src/crypto/crypto_timing.cc` 拆透四代原生绑定方案的 ABI 与性能权衡；解剖 `HandleScope` / `EscapableHandleScope` / `napi_ref` 内存生命周期、多 Worker 非上下文安全插件的 UAF 段错误，以及 `electron#35801`、`nodejs/node#67421`、`#33771` 三起真实事故；给出原生扩展设计与排障 Runbook。
 >
@@ -20,7 +20,7 @@
 
 在 Node.js 前八年里，给 JS 写一个 C++ 插件意味着直接 `#include <v8.h>`。V8 团队平均每六周发一个版本，C++ 类的虚表布局、模板签名与内存管理 API 频繁变动，导致每一个 Node.js 主版本都会递增 `src/node_version.h` 里的 `NODE_MODULE_VERSION` [[10]](https://github.com/nodejs/node/blob/v26.15.1/src/node_version.h)。哪怕社区发明了 NAN（Native Abstractions for Node.js）这套宏兼容层，也只是解决了源码级条件编译，终端用户每次升级 Node 或切到 Electron，依然逃不掉安装 Python + C++ 编译器跑 `node-gyp rebuild` 的地狱。
 
-Node-API（原名 N-API）用经典的操作系统工程手段终结了这场混乱：在插件与 V8 之间插入一层只暴露纯 C 函数符号的稳定 ABI 边界，把 `NAPI_MODULE_VERSION` 永远钉死在 `1`（`src/node_api.h:47`），仅通过只增不删的 `NAPI_VERSION`（Node.js `v26.15.1` 已演进至 `NAPI_VERSION = 10`）向后兼容地扩展新接口 [[1]](https://github.com/nodejs/node/blob/v26.15.1/src/js_native_api.h)[[2]](https://github.com/nodejs/node/blob/v26.15.1/src/node_api.h)[[15]](https://nodejs.org/api/n-api.html)。在 C++ 层社区常用官方头文件封装 `node-addon-api`，在 Rust 生态则涌现出 `napi-rs`（被 SWC、Rspack、Oxc 等现代工具链广泛采用，彻底告别运行期 `node-gyp` 编译）[[18]](https://github.com/nodejs/node-addon-api)[[19]](https://github.com/napi-rs/napi-rs)。
+Node-API（原名 N-API）用经典的操作系统工程手段终结了这场混乱：在插件与 V8 之间插入一层只暴露纯 C 函数符号的稳定 ABI 边界，把 `NAPI_MODULE_VERSION` 永远钉死在 `1`（`src/node_api.h:47`），仅通过只增不删的 `NAPI_VERSION`（Node.js `v26.15.1` 已演进至 `NAPI_VERSION = 10`）向后兼容地扩展新接口 [[1]](https://github.com/nodejs/node/blob/v26.15.1/src/js_native_api.h)[[2]](https://github.com/nodejs/node/blob/v26.15.1/src/node_api.h)[[15]](https://nodejs.org/api/n-api.html)。在 C++ 层社区常用官方头文件封装 `node-addon-api`，在 Rust 生态则涌现出 `napi-rs`（被 SWC、Rspack、Oxc 等现代工具链广泛采用，消除运行期 `node-gyp` 编译）[[18]](https://github.com/nodejs/node-addon-api)[[19]](https://github.com/napi-rs/napi-rs)。
 
 ![四代 Node.js 原生扩展绑定技术对比（裸 V8 → NAN → Node-API → V8 Fast API）](assets/20-napi-v8-fast-api-native-addons/fig-01.svg)
 *图 20-01：裸 V8 C++ API、NAN、Node-API（N-API）与 V8 Fast API 在 ABI 稳定性、跨界开销与跨宿主能力上的全景对照。*
@@ -85,7 +85,7 @@ Node.js 核心随后在 `src/js_native_api.h:432-450` 与 `src/node_api.h:122-13
 即便在官方基础设施里，跨线程异常处理依然是极细微的雷区：
 
 - 2026 年 11 月在 Node.js `v26.13.1` 报告并修复的 `nodejs/node#67421`（`gc from napi_call_threadsafe_function with pending exception crashes`）暴露出：当 TSFN 回调中存在尚未清除的 pending exception 且恰逢 V8 触发垃圾回收时，Node-API 调度层会直接崩溃；修复补丁要求在进入后续处理前显式清除 pending exception（`node-api: clear the pending exception before handling it`）[[12]](https://github.com/nodejs/node/issues/67421)。
-- 更早的 `nodejs/node#33771` 则记录了 TSFN/异步工作回调抛出未捕获异常时，`CallbackScope` 与 `async_hooks` 交互触发双重 `after` 钩子断言崩溃 [[13]](https://github.com/nodejs/node/issues/33771)。对插件作者的铁律是：在 `call_js_cb` 内每次调用 `napi_call_function` 后必须检查返回 `napi_status`，若出现 `napi_pending_exception` 须主动 `napi_get_and_clear_last_exception` 妥善接住，并在所有后台线程收尾时严格对称调用 `napi_release_threadsafe_function` 让引用计数归零。
+- 更早的 `nodejs/node#33771` 则记录了 TSFN/异步工作回调抛出未捕获异常时，`CallbackScope` 与 `async_hooks` 交互触发双重 `after` 钩子断言崩溃 [[13]](https://github.com/nodejs/node/issues/33771)。对插件作者的硬约束是：在 `call_js_cb` 内每次调用 `napi_call_function` 后必须检查返回 `napi_status`，若出现 `napi_pending_exception` 须主动 `napi_get_and_clear_last_exception` 妥善接住，并在所有后台线程收尾时严格对称调用 `napi_release_threadsafe_function` 让引用计数归零。
 
 ---
 

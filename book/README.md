@@ -8,7 +8,7 @@
 
 ## 主旨与边界
 
-JavaScript 运行时在过去十八年里完成了从浏览器脚本解释器到云原生高性能引擎的脱胎换骨：V8 14.6 用四级分层编译（Ignition → Sparkplug → Maglev → Turboshaft CFG）、1 TiB 内存安全沙箱 + 五张笼外指针表、Orinoco 分代并发回收与 Oilpan `CppHeap` 撑起了极限吞吐与内存安全；Node.js `v26.15.1` LTS 则在其上叠加了 libuv `1.52.1`（`epoll_ctl` `io_uring` 批处理 + 全局 `uv_work` 半池门控）、64 KiB Buffer 池与 Stream 高水位、Undici `8.14.1`、默认 `require(esm)`、可移植磁盘编译缓存与新一代 `AsyncContextFrame` 可观测体系。全书按「机制 → 源码 → 演进」三步串起一条完整源码长卷：
+JavaScript 运行时在过去十八年里完成了从浏览器脚本解释器到云原生高性能引擎的持续演进：V8 14.6 用四级分层编译（Ignition → Sparkplug → Maglev → Turboshaft CFG）、1 TiB 内存安全沙箱 + 五张笼外指针表、Orinoco 分代并发回收与 Oilpan `CppHeap` 撑起了极限吞吐与内存安全；Node.js `v26.15.1` LTS 则在其上叠加了 libuv `1.52.1`（`epoll_ctl` `io_uring` 批处理 + 全局 `uv_work` 半池门控）、64 KiB Buffer 池与 Stream 高水位、Undici `8.14.1`、默认 `require(esm)`、可移植磁盘编译缓存与新一代 `AsyncContextFrame` 可观测体系。全书按「机制 → 源码 → 演进」三步串起一条完整源码长卷：
 
 - 机制：每个抽象在 V8 堆、JIT 管线、GC 写屏障、事件循环与系统调用里的精确语义、不变量和失效边界，配最小反例与可复算的字节/时延/吞吐算例。
 - 源码：直接锚定 Node.js `v26.15.1` LTS（commit `941629326e`，内置 V8 `14.6.202.34`、libuv `1.52.1`、Undici `8.14.1`）的真实文件路径、结构体偏移、Torque 定义与默认参数，顺手纠偏大量停留在十年前旧版本的二手资料（如 `Buffer.poolSize` 8 KiB → 64 KiB、`highWaterMark` 16 KiB → 64 KiB、`kScavengerDefaultMaxCapacity` 16 MiB → 32 MiB、Wasm 陷阱笼 10 GiB → 8 GiB、`v8_enable_sandbox = 0` 默认配置与 `io_uring` 双轨分流）。
@@ -62,4 +62,4 @@ JavaScript 运行时在过去十八年里完成了从浏览器脚本解释器到
 | CJS/ESM 双包 `instanceof` 失效，或 FaaS 冷启动过慢 | [JS-18](./18-modules-cjs-esm-require-esm-snapshots.md) | [JS-06](./06-ignition-register-bytecode-interpreter.md) |
 | 不可信代码沙箱选型、Worker 池 OOM 或 `SharedArrayBuffer` 报错 | [JS-19](./19-isolates-contexts-worker-threads-sab.md) | [JS-11](./11-v8-sandbox-pointer-tables-memory-safety.md)、[JS-21](./21-wasm-liftoff-turbofan-memory-sandboxing.md) |
 | 原生 `.node` 插件在 Electron / Worker 下崩溃或泄漏 | [JS-20](./20-napi-v8-fast-api-native-addons.md) | [JS-19](./19-isolates-contexts-worker-threads-sab.md)、[JS-21](./21-wasm-liftoff-turbofan-memory-sandboxing.md) |
-| 满载容器抓 `HeapSnapshot` 炸掉、或需要 JS+C++ 内核全栈火焰图 | [JS-22](./22-heap-snapshots-cpu-profiler-ebpf-diagnostics.md) | [JS-14](./14-oilpan-cppheap-external-memory-leaks.md)、[JS-16](./16-libuv-event-loop-epoll-kqueue-threadpool.md) |
+| 满载容器抓 `HeapSnapshot` 触发 OOM 崩溃、或需要 JS+C++ 内核全栈火焰图 | [JS-22](./22-heap-snapshots-cpu-profiler-ebpf-diagnostics.md) | [JS-14](./14-oilpan-cppheap-external-memory-leaks.md)、[JS-16](./16-libuv-event-loop-epoll-kqueue-threadpool.md) |
