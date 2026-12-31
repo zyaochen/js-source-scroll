@@ -10,14 +10,14 @@
 
 JavaScript 运行时在过去十八年里完成了从浏览器脚本解释器到云原生高性能引擎的持续演进：V8 14.6 用四级分层编译（Ignition → Sparkplug → Maglev → Turboshaft CFG）、1 TiB 内存安全沙箱 + 五张笼外指针表、Orinoco 分代并发回收与 Oilpan `CppHeap` 撑起了极限吞吐与内存安全；Node.js `v26.15.1` LTS 则在其上叠加了 libuv `1.52.1`（`epoll_ctl` `io_uring` 批处理 + 全局 `uv_work` 半池门控）、64 KiB Buffer 池与 Stream 高水位、Undici `8.14.1`、默认 `require(esm)`、可移植磁盘编译缓存与新一代 `AsyncContextFrame` 可观测体系。全书按「机制 → 源码 → 演进」三步串起一条完整源码长卷：
 
-- 机制：每个抽象在 V8 堆、JIT 管线、GC 写屏障、事件循环与系统调用里的精确语义、不变量和失效边界，配最小反例与可复算的字节/时延/吞吐算例。
+- 机制：每个抽象在 V8 堆、JIT 管线、GC 写屏障、事件循环与系统调用里的精确语义、不变量和失效边界，配最小反例与可直接手算核对的字节/时延/吞吐算例。
 - 源码：直接锚定 Node.js `v26.15.1` LTS（commit `941629326e`，内置 V8 `14.6.202.34`、libuv `1.52.1`、Undici `8.14.1`）的真实文件路径、结构体偏移、Torque 定义与默认参数，顺手纠偏大量停留在十年前旧版本的二手资料（如 `Buffer.poolSize` 8 KiB → 64 KiB、`highWaterMark` 16 KiB → 64 KiB、`kScavengerDefaultMaxCapacity` 16 MiB → 32 MiB、Wasm 陷阱笼 10 GiB → 8 GiB、`v8_enable_sandbox = 0` 默认配置与 `io_uring` 双轨分流）。
 - 演进：沿着 2008 年初版 V8 → Ignition/TurboFan → Sparkplug/Maglev/Orinoco → Turboshaft/V8 Sandbox/WasmGC/Node 26 的替换史，结合 66 起公开工程事故、CVE 在野零日复盘与 GitHub Issue/PR 标出真实边界。
 
 ![JavaScript 运行时（V8 14.6 + Node.js v26.15.1）六代跃迁：从单级 JIT 走到四级管线、沙箱与云原生运行时](assets/00-index/fig-01.svg)
 *图 00-01：V8 与 Node.js 从 2008 年 Hidden Class + Crankshaft 到 2026 年 Turboshaft + V8 Sandbox + Node 26 的六代架构演进。*
 
-全书规模：22 篇正文 + 1 篇总览索引、199 张手绘 SVG（每篇 9 张 + 本篇总览 1 张）、66 起公开事故、22 份纯标准库可复算 Python 算例脚本、558 条一手引用。
+全书规模：22 篇正文 + 1 篇总览索引、199 张手绘 SVG（每篇 9 张 + 本篇总览 1 张）、66 起公开事故、558 条一手引用，另在仓库 `probes/` 提供 6 条单命令机制探针。
 
 ## 阅读路线（三种入口）
 

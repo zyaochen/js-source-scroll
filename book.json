@@ -15,5 +15,9 @@
   "min_refs": 20,
   "min_runbook_items": 10,
   "max_inline_bold": 3,
-  "max_contrast": 3
+  "max_contrast": 3,
+  "repo": "js-source-scroll",
+  "github_user": "zyaochen",
+  "author": "zyaochen",
+  "description": "按「机制 → 源码 → 演进」讲清 V8 14.6、libuv 1.52、Undici 8.14 与 Node.js v26.15.1 一手源码的手绘读本"
 }
